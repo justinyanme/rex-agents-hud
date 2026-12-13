@@ -2,46 +2,45 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   build-and-release:
     runs-on: macos-15
+    permissions:
+      contents: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Extract version
-        id: meta
+      - name: Validate release tag
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected a release tag like v1.2.3" >&2
+            exit 1
+          fi
 
-      - name: Build Universal Binary .app
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Build and verify the app
         run: |
-          ./hud/build.sh --universal --version "${{ steps.meta.outputs.version }}"
+          ./hud/build.sh --universal --version "${GITHUB_REF_NAME#v}"
+          ./tests/bundle.sh
 
       - name: Package release archive
         run: |
           mkdir -p dist
-          ARCHIVE="dist/RexAgentsHUD-${{ steps.meta.outputs.tag }}-macos.zip"
-          ditto -c -k --sequesterRsrc --keepParent hud/RexAgentsHUD.app "$ARCHIVE"
-          shasum -a 256 "$ARCHIVE" > "${ARCHIVE}.sha256"
-          ls -lh dist/
+          cd dist
+          archive="RexAgentsHUD-${GITHUB_REF_NAME}-macos.zip"
+          ditto -c -k --sequesterRsrc --keepParent ../hud/RexAgentsHUD.app "$archive"
+          shasum -a 256 "$archive" > "$archive.sha256"
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ARCHIVE="dist/RexAgentsHUD-${{ steps.meta.outputs.tag }}-macos.zip"
-          gh release create "${{ steps.meta.outputs.tag }}" \
-            "$ARCHIVE" \
-            "${ARCHIVE}.sha256" \
-            --title "Rex Agents HUD ${{ steps.meta.outputs.tag }}" \
-            --generate-notes
+          archive="dist/RexAgentsHUD-${GITHUB_REF_NAME}-macos.zip"
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            "$archive" "$archive.sha256" \
+            --title "Rex Agents HUD $GITHUB_REF_NAME" --generate-notes

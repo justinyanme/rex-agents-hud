@@ -160,6 +160,7 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
 cp "$OUT" "$APP_BUNDLE/Contents/MacOS/${APP_NAME}"
 cp "$HTML" "$APP_BUNDLE/Contents/Resources/index.html"
+cp "$SCRIPT_DIR/../LICENSE" "$SCRIPT_DIR/ThirdPartyNOTICES.txt" "$APP_BUNDLE/Contents/Resources/"
 iconutil -c icns "$ICONSET_DIR" -o "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST

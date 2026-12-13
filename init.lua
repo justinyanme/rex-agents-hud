@@ -53,6 +53,7 @@ agent_list.register{
   shortcut    = "alt+cmd+a",
 }
 
+local hud_app = "/Applications/RexAgentsHUD.app"
 local hud_bin = real_dir .. "/hud/RexAgentsHUD"
 
 rex.action{
@@ -64,7 +65,9 @@ rex.action{
     if running and running.ok then
       rex.exec({"pkill", "-USR1", "-x", "RexAgentsHUD"})
     else
-      rex.exec.start({hud_bin}, { detach = true, stdout = false, stderr = false })
+      local installed = rex.exec({"/bin/test", "-x", hud_app .. "/Contents/MacOS/RexAgentsHUD"})
+      local command = installed and installed.ok and {"/usr/bin/open", hud_app} or {hud_bin}
+      rex.exec.start(command, { detach = true, stdout = false, stderr = false })
     end
   end,
 }

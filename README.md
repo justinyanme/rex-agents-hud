@@ -20,16 +20,17 @@ Supports `claude`, `codex`, `pi`, `agy`, `gemini`, `opencode`, `amp`, `aider`, a
 
 ### Download from GitHub Releases
 
-1. Download `RexAgentsHUD-vX.Y.Z-macos.zip` from [Releases](https://github.com/justinyanme/rex-agents-hud/releases).
-2. Unzip and drag `RexAgentsHUD.app` into `/Applications`.
-3. Because the release build is ad-hoc signed (not notarized with an Apple Developer ID), remove the quarantine flag once before first launch:
+Requires macOS 13 or later and the `rex` CLI. Enable **Remote Control** in **Rex Settings → General** for instant tab and window switching.
+
+Download the ZIP and matching `.sha256` file from [Releases](https://github.com/justinyanme/rex-agents-hud/releases/latest). From the download directory, verify the archive before opening it. For example, for v0.1.1 run
 
 ```bash
-xattr -cr /Applications/RexAgentsHUD.app
-open /Applications/RexAgentsHUD.app
+shasum -a 256 -c RexAgentsHUD-v0.1.1-macos.zip.sha256
 ```
 
-> **Note**: Requires macOS 13.0+ and the `rex` CLI installed locally. Enable **Remote Control** in **Rex Settings → General** for instant tab/window switching.
+Continue only if the result is `OK`. Unzip the archive, drag `RexAgentsHUD.app` to `/Applications`, then open it.
+
+The app is ad-hoc signed and has no Apple notarization. If macOS cannot verify the developer, review [Apple’s guidance](https://support.apple.com/en-us/102445). If you trust the download, use **System Settings → Privacy & Security → Open Anyway** after the first launch attempt.
 
 ### Build from Source
 
@@ -38,24 +39,31 @@ open /Applications/RexAgentsHUD.app
 ./hud/build.sh --install
 
 # Or build a Universal Binary (arm64 + x86_64)
-./hud/build.sh --universal --version 0.1.0
+./hud/build.sh --universal --version 0.1.1
 ```
 
 ### Optional: Rex Native Extension (`init.lua`)
 
-If you also want the native Rex command palette actions (`agent_list` and `agent_hud`), symlink or load `init.lua` and `agent_list.lua` from `~/.config/rex`.
+The menu bar app works on its own. To add the `agent_list` and `agent_hud` commands, download the source as well. Keep `init.lua` and `agent_list.lua` together. If you already have a `~/.config/rex/init.lua`, add this line with your checkout’s absolute path and reload Rex.
 
-## Release Process
-
-Push a semver tag starting with `v` to trigger the GitHub Actions release workflow:
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
+```lua
+dofile("/absolute/path/to/rex-agents-hud/init.lua")
 ```
 
-GitHub Actions builds a Universal Binary `.app`, packages `RexAgentsHUD-v<version>-macos.zip` with a SHA-256 checksum, and publishes a GitHub Release automatically.
+With no existing configuration, copy both Lua files into `~/.config/rex/`. The HUD command toggles a running instance, otherwise it opens `/Applications/RexAgentsHUD.app`. If the app is absent, it launches `hud/RexAgentsHUD` alongside the original Lua files in a built checkout.
 
-## License
+## Privacy
 
-MIT — see [LICENSE](./LICENSE) and [hud/ThirdPartyNOTICES.txt](./hud/ThirdPartyNOTICES.txt).
+The HUD queries the Rex CLI for local sessions and configured remote hosts. It displays project names, task titles and status messages that may contain private information. Check the panel before sharing your screen. For local Antigravity sessions, it can read the matching title from the CLI’s conversation summaries database in read-only mode.
+
+The app saves your keyboard shortcut in macOS preferences and sends no analytics. If you grant Accessibility access, it can also raise the matching Rex window.
+
+## Contributing and security
+
+See [Contributing](CONTRIBUTING.md) for local checks and [Security](SECURITY.md) for private vulnerability reports.
+
+## License and attribution
+
+[MIT](LICENSE). The app includes [third-party notices](hud/ThirdPartyNOTICES.txt).
+
+Rex Agents HUD is an independent community project unaffiliated with Superlogical. The [Rex logo](https://www.superlogical.com/rex-apple-touch-icon.png) belongs to Superlogical and is used here to identify Rex. Brand marks remain the property of their respective owners.

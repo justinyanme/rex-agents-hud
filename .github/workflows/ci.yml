@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test Lua extension
+        run: |
+          command -v luajit || brew install luajit
+          luajit tests/agent_list.lua
+          luajit tests/init.lua
+      - name: Build and verify the app
+        run: |
+          ./hud/build.sh --universal
+          ./tests/bundle.sh

@@ -1,4 +1,4 @@
-# <a href="https://www.superlogical.com/rex"><img src="./docs/images/rex.png" width="36" alt="Rex" align="center"></a> Rex Agents HUD
+# <a href="https://www.superlogical.com/rex"><img src="./docs/images/rex.png" width="36" alt="Rex" align="absmiddle"></a> Rex Agents HUD
 
 See which coding agents need your attention and jump straight to their panes in [Rex by Superlogical](https://www.superlogical.com/rex). This macOS menu bar app and native Rex extension work across local and remote hosts.
 

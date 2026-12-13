@@ -1,4 +1,4 @@
--- Run from rex/ with nvim --headless -u NONE -l tests/agent_list.lua
+-- Run from the repo root with nvim --headless -u NONE -l tests/agent_list.lua
 local agents = dofile("agent_list.lua")
 local processes = {
   { foreground = { argv0 = "codex" } },

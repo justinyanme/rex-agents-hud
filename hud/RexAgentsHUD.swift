@@ -1761,7 +1761,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         } else {
             let fallbackHTML = """
             <html><body style="background:rgba(16,22,24,0.85);color:#eaf2f1;font-family:-apple-system;padding:16px;border-radius:18px;">
-            RexAgentsHUD: could not locate rex/hud/index.html
+            RexAgentsHUD: could not locate hud/index.html
             </body></html>
             """
             wv.loadHTMLString(fallbackHTML, baseURL: nil)
@@ -1786,7 +1786,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
             return besideBinary
         }
 
-        let cwdFallback = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("rex/hud/index.html")
+        let cwdFallback = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("hud/index.html")
         if fm.fileExists(atPath: cwdFallback.path) {
             return cwdFallback
         }

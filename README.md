@@ -1,6 +1,12 @@
-# Rex Agents HUD
+# <a href="https://www.superlogical.com/rex"><img src="./docs/images/rex.png" width="36" alt="Rex" align="center"></a> Rex Agents HUD
 
-A lightweight macOS menu bar HUD and native [Rex](https://rex.app) extension for discovering, prioritizing, and jumping to running coding agents (`claude`, `codex`, `pi`, `agy`, `gemini`, `opencode`, `amp`, `aider`, `crush`) across local and remote Rex hosts.
+See which coding agents need your attention and jump straight to their panes in [Rex by Superlogical](https://www.superlogical.com/rex). This macOS menu bar app and native Rex extension work across local and remote hosts.
+
+<p align="center">
+  <img src="./docs/images/agents-hud.png" width="312" alt="Rex Agents HUD showing Claude waiting for permission on a MacBook and Codex working on a remote host">
+</p>
+
+Supports `claude`, `codex`, `pi`, `agy`, `gemini`, `opencode`, `amp`, `aider`, and `crush`.
 
 ## Features
 

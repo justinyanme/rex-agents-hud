@@ -1,0 +1,2317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rex Agents — Compact Liquid Glass HUD</title>
+  <style>
+    :root {
+      /* Rex obsidian glass + Shepherd Pine Dark semantic palette */
+      --ink: #eaf2f1;
+      --muted: #98afac;
+      --faint: #89a09d;
+      --rule: rgba(234, 242, 241, 0.08);
+      --tint: #6ee0bf;
+      --tint-border: rgba(110, 224, 191, 0.45);
+
+      /* Liquid Glass surfaces */
+      --hud-glass: rgba(16, 22, 24, 0.62);
+      --hud-rim: rgba(234, 242, 241, 0.16);
+      --hud-specular: rgba(255, 255, 255, 0.26);
+
+      --card-glass: rgba(234, 242, 241, 0.048);
+      --card-rim: rgba(234, 242, 241, 0.105);
+      --row-hover: rgba(234, 242, 241, 0.068);
+      --row-selected: rgba(110, 224, 191, 0.12);
+      --row-selected-rim: rgba(110, 224, 191, 0.30);
+
+      /* Shepherd 4-tier AgentStatusPill tokens */
+      --amber: #f1c177;
+      --on-amber: #0e131e;
+      --blocked-wash: rgba(241, 193, 119, 0.13);
+      --blocked-border: rgba(241, 193, 119, 0.48);
+
+      --blue: #a6c0ff;
+      --blue-bg: rgba(166, 192, 255, 0.14);
+      --blue-border: rgba(166, 192, 255, 0.34);
+
+      --green: #b3ce9e;
+      --green-bg: rgba(179, 206, 158, 0.14);
+
+      --red: #ff7b72;
+      --red-bg: rgba(255, 123, 114, 0.14);
+      --red-border: rgba(255, 123, 114, 0.36);
+
+      --neutral: #a8bcba;
+
+      --focus-ring: rgba(110, 224, 191, 0.72);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, monospace;
+
+      --radius-hud: 18px;
+      --radius-card: 13px;
+      --radius-row: 9px;
+      --radius-pill: 999px;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    ::selection {
+      background: rgba(110, 224, 191, 0.28);
+      color: var(--ink);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      overflow: hidden;
+    }
+
+    /* ============================================================
+       BROWSER DEMO STAGE (stripped automatically inside WKWebView)
+       ============================================================ */
+    body.demo-mode {
+      background: #0b1012;
+      position: relative;
+    }
+
+    .demo-menubar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      padding: 0 14px;
+      background: rgba(15, 20, 24, 0.86);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(234, 242, 241, 0.84);
+      z-index: 25;
+      user-select: none;
+    }
+
+    .menubar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-weight: 500;
+    }
+
+    .menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .menubar-item {
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .menubar-item:hover,
+    .menubar-item.is-open {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .rex-backdrop {
+      position: fixed;
+      inset: 28px 0 0 0;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(ellipse 62% 52% at 78% 18%, rgba(241, 169, 59, 0.12), transparent 58%),
+        radial-gradient(ellipse 64% 58% at 24% 26%, rgba(0, 77, 59, 0.30), transparent 64%),
+        radial-gradient(ellipse 52% 48% at 68% 78%, rgba(0, 42, 63, 0.26), transparent 62%),
+        #0d1216;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .rex-titlebar {
+      height: 40px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(14, 18, 22, 0.84);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .rex-lights {
+      display: flex;
+      gap: 7px;
+      margin-right: 10px;
+    }
+
+    .rex-lights span {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .rex-tab {
+      height: 26px;
+      padding: 0 12px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      font-size: 12px;
+      color: rgba(226, 236, 234, 0.62);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .rex-tab.active {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .rex-terminal-bg {
+      flex: 1;
+      padding: 20px 28px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: rgba(196, 212, 208, 0.64);
+      white-space: pre;
+      overflow: hidden;
+    }
+
+    .rex-terminal-bg .hl-green { color: rgba(179, 206, 158, 0.85); }
+    .rex-terminal-bg .hl-blue  { color: rgba(166, 192, 255, 0.85); }
+    .rex-terminal-bg .hl-amber { color: rgba(241, 193, 119, 0.88); }
+    .rex-terminal-bg .hl-diff  {
+      display: inline-block;
+      width: 100%;
+      background: rgba(16, 68, 52, 0.42);
+      color: rgba(214, 246, 232, 0.86);
+      padding: 0 6px;
+    }
+
+    /* Demo positioning: popover anchored top-right under menubar; pinned floats freely */
+    body.demo-mode .hud-stage {
+      position: fixed;
+      top: 36px;
+      right: 18px;
+      transition: top 200ms var(--ease-out), right 200ms var(--ease-out), width 200ms var(--ease-out);
+    }
+
+    body.demo-mode .hud-stage.is-pinned {
+      top: 84px;
+      right: 28px;
+    }
+
+    body.demo-mode .hud-panel,
+    body.demo-mode .hud-pill {
+      box-shadow:
+        inset 0 1px 0 var(--hud-specular),
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.08),
+        0 20px 48px rgba(0, 0, 0, 0.48),
+        0 2px 10px rgba(0, 0, 0, 0.24);
+    }
+
+    /* Native WKWebView mode: macOS WindowServer draws the real system shadow (no CSS drop-shadow clipping!) */
+    body.native-mode {
+      background: transparent;
+      display: block;
+    }
+
+    body.native-mode .demo-menubar,
+    body.native-mode .rex-backdrop,
+    body.native-mode .demo-bar {
+      display: none;
+    }
+
+    body.native-mode .hud-stage {
+      width: 100%;
+    }
+
+    body.native-mode.is-custom-height .hud-stage:not(.is-collapsed),
+    body.native-mode.is-custom-height .hud-stage:not(.is-collapsed) .hud-panel:not(.is-settings),
+    body.native-mode.is-custom-height .hud-stage:not(.is-collapsed) .hud-panel:not(.is-settings) .hud-viewport,
+    body.native-mode.is-custom-height .hud-stage:not(.is-collapsed) .hud-panel:not(.is-settings) .hud-view-main {
+      height: 100%;
+    }
+
+    body.native-mode.is-custom-height .hud-panel:not(.is-settings) .hud-body {
+      flex: 1;
+      min-height: 0;
+      max-height: none;
+    }
+
+    .hud-panel.is-settings .hud-resize-handle {
+      display: none !important;
+    }
+
+    .hud-resize-handle {
+      display: none;
+      height: 10px;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      cursor: ns-resize;
+      user-select: none;
+    }
+
+    body.native-mode .hud-resize-handle {
+      display: flex;
+    }
+
+    .hud-resize-handle::after {
+      content: "";
+      width: 28px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(234, 242, 241, 0.16);
+      transition: background 140ms var(--ease-out), width 140ms var(--ease-out);
+    }
+
+    .hud-resize-handle:hover::after {
+      width: 38px;
+      background: rgba(234, 242, 241, 0.36);
+    }
+
+    body.native-mode .hud-panel,
+    body.native-mode .hud-pill {
+      box-shadow:
+        inset 0 1px 0 var(--hud-specular),
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+    }
+
+    /* ============================================================
+       COMPACT LIQUID GLASS HUD SHELL (312px)
+       ============================================================ */
+    .hud-stage {
+      position: relative;
+      z-index: 10;
+      width: 312px;
+    }
+
+    .hud-stage.is-collapsed {
+      width: auto;
+      display: inline-block;
+    }
+
+    .hud-panel {
+      position: relative;
+      width: 100%;
+      border-radius: var(--radius-hud);
+      background:
+        linear-gradient(
+          168deg,
+          rgba(255, 255, 255, 0.11) 0%,
+          rgba(255, 255, 255, 0.02) 34%,
+          rgba(7, 19, 18, 0.08) 100%
+        ),
+        var(--hud-glass);
+      backdrop-filter: blur(36px) saturate(210%) brightness(1.04);
+      -webkit-backdrop-filter: blur(36px) saturate(210%) brightness(1.04);
+      border: 1px solid var(--hud-rim);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Compact Header */
+    .hud-header {
+      height: 40px;
+      padding: 0 9px 0 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      user-select: none;
+      cursor: grab;
+    }
+
+    .hud-header:active {
+      cursor: grabbing;
+    }
+
+    .hud-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .hud-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    /* Shepherd summary counters */
+    .hud-counters {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .counter-blocked {
+      height: 19px;
+      padding: 0 7px;
+      border-radius: var(--radius-pill);
+      background: var(--amber);
+      color: var(--on-amber);
+      display: inline-flex;
+      align-items: center;
+      gap: 3.5px;
+      line-height: 1;
+    }
+
+    .counter-done {
+      color: var(--green);
+      display: inline-flex;
+      align-items: center;
+      gap: 2.5px;
+    }
+
+    .counter-working {
+      color: var(--blue);
+      display: inline-flex;
+      align-items: center;
+      gap: 3.5px;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+    }
+
+    .icon-btn:hover {
+      background: var(--row-hover);
+      color: var(--ink);
+    }
+
+    .icon-btn.is-active {
+      background: rgba(234, 242, 241, 0.11);
+      border-color: rgba(234, 242, 241, 0.15);
+      color: var(--ink);
+    }
+
+    .icon-btn.is-pinned {
+      background: rgba(110, 224, 191, 0.16);
+      border-color: rgba(110, 224, 191, 0.34);
+      color: var(--tint);
+    }
+
+    .icon-btn:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -1px;
+    }
+
+    /* Inline status notice (e.g. "Focused on M4" or amber warning) */
+    .hud-notice {
+      display: none;
+      margin: 0 10px 7px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(110, 224, 191, 0.12);
+      border: 1px solid rgba(110, 224, 191, 0.24);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.35;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .hud-notice.visible {
+      display: flex;
+    }
+
+    .hud-notice.is-warning {
+      background: rgba(241, 193, 119, 0.18);
+      border-color: rgba(241, 193, 119, 0.55);
+      color: var(--amber);
+    }
+
+    /* Multi-host filter bar (auto-hidden when <= 1 host) */
+    .host-tabs {
+      display: none;
+      padding: 0 10px 7px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .host-tabs.visible {
+      display: flex;
+    }
+
+    .host-tab {
+      height: 22px;
+      padding: 0 8px;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      background: rgba(234, 242, 241, 0.045);
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: background 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+    }
+
+    .host-tab:hover {
+      background: var(--row-hover);
+      color: var(--ink);
+    }
+
+    .host-tab.active {
+      background: rgba(234, 242, 241, 0.13);
+      border-color: rgba(234, 242, 241, 0.18);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .host-tab-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--tint);
+    }
+
+    .host-tab-dot.offline {
+      background: var(--red);
+    }
+
+    /* Filter bar */
+    .hud-filter-wrap {
+      padding: 0 10px 7px;
+      display: none;
+    }
+
+    .hud-filter-wrap.is-open {
+      display: block;
+    }
+
+    .hud-filter-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .hud-filter-icon {
+      position: absolute;
+      left: 9px;
+      color: var(--muted);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .hud-filter-input {
+      width: 100%;
+      height: 28px;
+      padding: 0 26px 0 28px;
+      border-radius: 8px;
+      border: 1px solid var(--card-rim);
+      background: rgba(7, 15, 15, 0.44);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      caret-color: var(--tint);
+    }
+
+    .hud-filter-input::placeholder {
+      color: var(--faint);
+    }
+
+    .hud-filter-input:focus {
+      outline: none;
+      border-color: rgba(110, 224, 191, 0.55);
+      background: rgba(7, 15, 15, 0.62);
+    }
+
+    .hud-filter-clear {
+      position: absolute;
+      right: 6px;
+      width: 16px;
+      height: 16px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(234, 242, 241, 0.12);
+      color: var(--ink);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .hud-filter-clear.visible {
+      display: flex;
+    }
+
+    /* ============================================================
+       COMPACT HOST SECTIONS & SHEPHERD PROJECT CARDS
+       ============================================================ */
+    .hud-body {
+      padding: 0 10px 10px;
+      max-height: 410px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(234, 242, 241, 0.16) transparent;
+    }
+
+    .hud-body::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .hud-body::-webkit-scrollbar-thumb {
+      background: rgba(234, 242, 241, 0.15);
+      border-radius: 999px;
+    }
+
+    .host-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .host-section-head {
+      padding: 2px 3px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .host-section-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .host-section-name {
+      color: var(--ink);
+      opacity: 0.86;
+      font-weight: 560;
+    }
+
+    .host-offline-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--red);
+      background: var(--red-bg);
+      padding: 1px 6px;
+      border-radius: var(--radius-pill);
+    }
+
+    .project-card {
+      border-radius: var(--radius-card);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%),
+        var(--card-glass);
+      border: 1px solid var(--card-rim);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    /* Compact Project Header */
+    .project-head {
+      height: 32px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .project-folder {
+      width: 16px;
+      height: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--tint);
+      flex-shrink: 0;
+    }
+
+    .project-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .project-context {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Compact Agent Rows */
+    .project-rows {
+      padding: 3px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .agent-row {
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      border-radius: var(--radius-row);
+      background: transparent;
+      padding: 6px 8px;
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: inherit;
+      font-family: inherit;
+      transition: background 130ms var(--ease-out), border-color 130ms var(--ease-out);
+    }
+
+    .agent-row:hover {
+      background: var(--row-hover);
+    }
+
+    .agent-row.is-selected {
+      background: var(--row-selected);
+      border-color: var(--row-selected-rim);
+    }
+
+    .agent-row.state-blocked {
+      background: var(--blocked-wash);
+      border-color: var(--blocked-border);
+    }
+
+    .agent-row.state-blocked:hover,
+    .agent-row.state-blocked.is-selected {
+      background: rgba(241, 193, 119, 0.20);
+      border-color: rgba(241, 193, 119, 0.68);
+    }
+
+    .agent-row.state-error {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+    }
+
+    .agent-row:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -1px;
+    }
+
+    .agent-mark {
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+      opacity: 0.92;
+      flex-shrink: 0;
+    }
+
+    .agent-row.state-idle .agent-mark {
+      opacity: 0.72;
+    }
+
+    .agent-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+    }
+
+    .agent-title-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .agent-name {
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .agent-row.is-selected .agent-name {
+      font-weight: 600;
+    }
+
+    .agent-here {
+      flex-shrink: 0;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--tint);
+      background: rgba(110, 224, 191, 0.14);
+      padding: 0.5px 4.5px;
+      border-radius: 4px;
+      line-height: 1.35;
+    }
+
+    .agent-note {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.3;
+    }
+
+    .agent-row.state-blocked .agent-note { color: var(--amber); }
+    .agent-row.state-error .agent-note   { color: var(--red); }
+
+    /* Shepherd 4-tier AgentStatusPill (compact 21px height) */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 21px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .status-pill.blocked {
+      padding: 0 7.5px;
+      background: var(--amber);
+      color: var(--on-amber);
+    }
+
+    .status-pill.working {
+      padding: 0 7.5px;
+      background: var(--blue-bg);
+      border: 1px solid var(--blue-border);
+      color: var(--blue);
+    }
+
+    .status-pill.done {
+      padding: 0 7.5px;
+      background: var(--green-bg);
+      color: var(--green);
+    }
+
+    .status-pill.error {
+      padding: 0 7.5px;
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+    }
+
+    .status-pill.idle {
+      padding: 0 3px;
+      background: transparent;
+      color: var(--neutral);
+      font-weight: 500;
+    }
+
+    @keyframes braille-dot {
+      0%, 100% { opacity: 0.25; }
+      25%      { opacity: 1; }
+    }
+    .b-dot-1 { animation: braille-dot 1.2s ease-in-out 0.0s infinite; }
+    .b-dot-2 { animation: braille-dot 1.2s ease-in-out 0.2s infinite; }
+    .b-dot-3 { animation: braille-dot 1.2s ease-in-out 0.4s infinite; }
+    .b-dot-4 { animation: braille-dot 1.2s ease-in-out 0.6s infinite; }
+    .b-dot-5 { animation: braille-dot 1.2s ease-in-out 0.8s infinite; }
+    .b-dot-6 { animation: braille-dot 1.2s ease-in-out 1.0s infinite; }
+
+    @keyframes breathe-warn {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.55; }
+    }
+    .anim-breathe { animation: breathe-warn 1.8s ease-in-out infinite; }
+
+    .empty-state {
+      padding: 20px 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      border-radius: var(--radius-card);
+      background: var(--card-glass);
+      border: 1px solid var(--card-rim);
+    }
+
+    .empty-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .empty-sub {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+      max-width: 220px;
+    }
+
+    /* ============================================================
+       PUSH NAVIGATION VIEWPORT (Agents <-> Settings)
+       ============================================================ */
+    .hud-viewport {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .hud-view {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      transition: transform 220ms var(--ease-out), opacity 190ms var(--ease-out);
+      will-change: transform, opacity;
+    }
+
+    .hud-view-main {
+      position: relative;
+      transform: translateX(0);
+      opacity: 1;
+    }
+
+    .hud-view-settings {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      transform: translateX(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-panel.is-settings .hud-view-main {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      transform: translateX(-24%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-panel.is-settings .hud-view-settings {
+      position: relative;
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Settings Push Sub-View */
+    .settings-header {
+      height: 40px;
+      padding: 0 11px 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      user-select: none;
+      cursor: grab;
+    }
+
+    .settings-header:active {
+      cursor: grabbing;
+    }
+
+    .settings-nav-left {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .back-btn {
+      height: 26px;
+      padding: 0 7px 0 5px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: background 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+
+    .back-btn:hover {
+      background: var(--row-hover);
+      color: var(--ink);
+    }
+
+    .back-btn:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -1px;
+    }
+
+    .settings-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .settings-body {
+      padding: 2px 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .settings-card {
+      border-radius: var(--radius-card);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%),
+        var(--card-glass);
+      border: 1px solid var(--card-rim);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 28px;
+    }
+
+    .setting-label {
+      font-size: 12.5px;
+      font-weight: 560;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .shortcut-recorder {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--card-rim);
+      background: rgba(7, 15, 15, 0.46);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+      transition: border-color 150ms var(--ease-out), background 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+    }
+
+    .shortcut-recorder:hover {
+      border-color: rgba(234, 242, 241, 0.22);
+      background: rgba(7, 15, 15, 0.58);
+    }
+
+    .shortcut-recorder.is-recording {
+      border-color: var(--tint-border);
+      background: rgba(110, 224, 191, 0.09);
+      box-shadow:
+        inset 0 1px 2px rgba(0, 0, 0, 0.16),
+        0 0 0 2px rgba(110, 224, 191, 0.16);
+    }
+
+    .shortcut-recorder.is-error {
+      border-color: var(--red-border);
+      background: rgba(255, 123, 114, 0.09);
+    }
+
+    .shortcut-recorder.is-saved {
+      border-color: rgba(110, 224, 191, 0.62);
+      background: rgba(110, 224, 191, 0.14);
+    }
+
+    .shortcut-trigger {
+      height: 100%;
+      padding: 0 9px;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 550;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      border-radius: 7px;
+    }
+
+    .shortcut-trigger:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -1px;
+    }
+
+    .shortcut-recorder.has-value .shortcut-trigger {
+      padding-right: 4px;
+    }
+
+    .shortcut-keys {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .keycap {
+      min-width: 19px;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 5px;
+      background: rgba(234, 242, 241, 0.10);
+      border: 1px solid rgba(234, 242, 241, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .shortcut-placeholder {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 11.5px;
+    }
+
+    .shortcut-recording-label {
+      color: var(--tint);
+      font-size: 11.5px;
+      font-weight: 560;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rec-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--tint);
+      animation: rec-pulse 1.3s ease-in-out infinite;
+    }
+
+    @keyframes rec-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.35; transform: scale(0.84); }
+    }
+
+    .shortcut-clear {
+      width: 22px;
+      height: 22px;
+      margin-right: 3px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
+    }
+
+    .shortcut-clear:hover {
+      background: rgba(234, 242, 241, 0.12);
+      color: var(--ink);
+    }
+
+    .shortcut-clear:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -1px;
+    }
+
+    .setting-feedback {
+      display: none;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.4;
+      font-weight: 500;
+    }
+
+    .setting-feedback.visible {
+      display: flex;
+    }
+
+    .setting-feedback.is-error {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+    }
+
+    .setting-feedback.is-hint {
+      background: rgba(241, 193, 119, 0.12);
+      border: 1px solid rgba(241, 193, 119, 0.36);
+      color: var(--amber);
+    }
+
+    .setting-feedback svg {
+      flex-shrink: 0;
+      margin-top: 1.5px;
+    }
+
+    .settings-footer {
+      padding: 2px 3px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--faint);
+    }
+
+    .text-action {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 5px;
+      transition: background 130ms var(--ease-out), color 130ms var(--ease-out);
+    }
+
+    .text-action:hover {
+      background: var(--row-hover);
+      color: var(--tint);
+    }
+
+    .text-action:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -1px;
+    }
+
+    .text-action[hidden] {
+      display: none;
+    }
+
+    /* ============================================================
+       COLLAPSED LIQUID GLASS CAPSULE (Pinned Mode only)
+       ============================================================ */
+    .hud-pill {
+      display: none;
+      height: 32px;
+      padding: 0 11px 0 9px;
+      border-radius: var(--radius-pill);
+      background:
+        linear-gradient(170deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 55%),
+        var(--hud-glass);
+      backdrop-filter: blur(34px) saturate(210%);
+      -webkit-backdrop-filter: blur(34px) saturate(210%);
+      border: 1px solid rgba(234, 242, 241, 0.22);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .hud-stage.is-collapsed .hud-panel { display: none; }
+    .hud-stage.is-collapsed .hud-pill  { display: inline-flex; }
+
+    /* Demo Preview Bar (browser only) */
+    .demo-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-pill);
+      background: rgba(14, 20, 22, 0.84);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--card-rim);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+    }
+
+    .demo-label {
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 9px 0 8px;
+      user-select: none;
+    }
+
+    .demo-btn {
+      height: 26px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .demo-btn:hover {
+      background: var(--row-hover);
+      color: var(--ink);
+    }
+
+    .demo-btn.active {
+      background: rgba(234, 242, 241, 0.14);
+      border-color: rgba(234, 242, 241, 0.16);
+      color: var(--ink);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .b-dot-1, .b-dot-2, .b-dot-3, .b-dot-4, .b-dot-5, .b-dot-6, .anim-breathe, .rec-dot { animation: none; }
+      * { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="demo-mode">
+  <!-- Simulated macOS menu bar (browser demo only) -->
+  <div class="demo-menubar" aria-hidden="true">
+    <div class="menubar-left">
+      <span>Rex</span>
+      <span style="color:var(--muted);font-weight:400;">File</span>
+      <span style="color:var(--muted);font-weight:400;">Session</span>
+      <span style="color:var(--muted);font-weight:400;">Window</span>
+    </div>
+    <div class="menubar-right">
+      <button id="demoMenuBtn" class="menubar-item is-open" type="button" title="Toggle Rex Agents HUD"></button>
+      <span style="color:var(--muted);font-variant-numeric:tabular-nums;">17:58</span>
+    </div>
+  </div>
+
+  <!-- Simulated Rex.app terminal backdrop (browser demo only) -->
+  <div class="rex-backdrop" aria-hidden="true">
+    <div class="rex-titlebar">
+      <div class="rex-lights"><span></span><span></span><span></span></div>
+      <div class="rex-tab active">π · web-app</div>
+      <div class="rex-tab">π · api-server</div>
+      <div class="rex-tab">build-box · ml-worker</div>
+    </div>
+    <div class="rex-terminal-bg"><span class="hl-blue">❯</span> rex hosts check --json
+  MacBook (local)       reachable
+  build-box (ssh)       reachable · ssh://dev@build-box.local
+
+<span class="hl-green">✓</span> Native NSPanel system shadow enabled (hasShadow = true, rounded layer mask)
+<span class="hl-diff">+ Popover Mode: click menu bar icon to toggle; click outside to dismiss</span>
+<span class="hl-diff">+ Pinned Mode: click Pin or drag away to keep floating across all spaces</span>
+
+<span class="hl-amber">●</span> Live multi-host stream · MacBook + build-box
+  [MacBook]   claude (api-server)       state=blocked kind=permission
+  [MacBook]   pi (web-app)              state=done
+  [build-box] codex (ml-worker)         state=working</div>
+  </div>
+
+  <!-- Compact Liquid Glass HUD -->
+  <main id="hudStage" class="hud-stage" aria-label="Running coding agents">
+    <section id="hudPanel" class="hud-panel">
+      <div id="hudViewport" class="hud-viewport">
+        <div id="viewMain" class="hud-view hud-view-main">
+          <header id="hudHeader" class="hud-header">
+            <div class="hud-title-row">
+              <h1 class="hud-title">Agents</h1>
+              <div id="hudCounters" class="hud-counters"></div>
+            </div>
+            <div class="hud-actions">
+              <button id="btnFilter" class="icon-btn" type="button" title="Filter (/)" aria-label="Filter agents" aria-expanded="false">
+                <svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round">
+                  <circle cx="7.25" cy="7.25" r="4.5"/>
+                  <path d="M10.75 10.75L13.75 13.75"/>
+                </svg>
+              </button>
+              <button id="btnPin" class="icon-btn" type="button" title="Pin floating HUD" aria-label="Pin floating HUD" aria-pressed="false">
+                <svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.7 2.8l3.5 3.5-1.2 1.2-.8-.2-2.2 2.2.3 1.8-1.1 1.1-2.5-2.5-2.9 2.9 2.9-2.9-2.5-2.5 1.1-1.1 1.8.3 2.2-2.2-.2-.8 1.6-1.8Z"/>
+                </svg>
+              </button>
+              <button id="btnCollapse" class="icon-btn" type="button" title="Collapse to pill" aria-label="Collapse to pill">
+                <svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                  <path d="M3.5 8h9"/>
+                </svg>
+              </button>
+              <button id="btnSettings" class="icon-btn" type="button" title="Settings (⌘,)" aria-label="Settings">
+                <svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="8" cy="8" r="2.1"/>
+                  <path d="M8 2.2v1.3M8 12.5v1.3M3.9 3.9l.95.95M11.15 11.15l.95.95M2.2 8h1.3M12.5 8h1.3M3.9 12.1l.95-.95M11.15 4.85l.95-.95"/>
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          <div id="hudNotice" class="hud-notice" role="status" aria-live="polite"></div>
+
+          <div id="hostTabs" class="host-tabs" role="tablist" aria-label="Filter by host"></div>
+
+          <div id="filterWrap" class="hud-filter-wrap">
+            <div class="hud-filter-box">
+              <span class="hud-filter-icon" aria-hidden="true">
+                <svg width="12.5" height="12.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                  <circle cx="7.25" cy="7.25" r="4.5"/>
+                  <path d="M10.75 10.75L13.75 13.75"/>
+                </svg>
+              </span>
+              <input id="filterInput" class="hud-filter-input" type="text" placeholder="Filter agents…" autocomplete="off" spellcheck="false" />
+              <button id="filterClear" class="hud-filter-clear" type="button" aria-label="Clear filter">
+                <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                  <path d="M3 3l6 6M9 3l-6 6"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="hudBody" class="hud-body" role="listbox" aria-label="Grouped coding agents"></div>
+        </div>
+
+        <div id="viewSettings" class="hud-view hud-view-settings" aria-hidden="true">
+          <header id="settingsHeader" class="settings-header">
+            <div class="settings-nav-left">
+              <button id="btnSettingsBack" class="back-btn" type="button" aria-label="Back to Agents">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 3.5L5.5 8L10 12.5"/>
+                </svg>
+                <span>Back</span>
+              </button>
+              <span class="settings-title">Settings</span>
+            </div>
+          </header>
+
+          <div class="settings-body">
+            <div class="settings-card">
+              <div class="setting-row">
+                <span class="setting-label">Toggle HUD</span>
+                <div id="shortcutRecorder" class="shortcut-recorder has-value">
+                  <button id="shortcutTrigger" class="shortcut-trigger" type="button" aria-label="Record global shortcut">
+                    <span id="shortcutDisplay" class="shortcut-keys"></span>
+                  </button>
+                  <button id="shortcutClear" class="shortcut-clear" type="button" title="Clear shortcut" aria-label="Clear shortcut">
+                    <svg width="9.5" height="9.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                      <path d="M3 3l6 6M9 3l-6 6"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div id="settingFeedback" class="setting-feedback" role="alert"></div>
+            </div>
+
+            <div class="settings-footer">
+              <span>Rex Agents HUD</span>
+              <button id="btnResetDefault" class="text-action" type="button" hidden>Reset to ⌥⇧A</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="hudResizeHandle" class="hud-resize-handle" title="Drag to resize height (double-click to auto-fit)" aria-hidden="true"></div>
+    </section>
+
+    <button id="hudPill" class="hud-pill" type="button" aria-label="Expand Agents HUD">
+      <span id="pillContent" class="hud-counters"></span>
+    </button>
+  </main>
+
+  <nav class="demo-bar" aria-label="Demo scenarios">
+    <span class="demo-label">Preview</span>
+    <button class="demo-btn active" data-preset="popover" type="button">Popover (Multi-Host)</button>
+    <button class="demo-btn" data-preset="settings" type="button">Settings</button>
+    <button class="demo-btn" data-preset="pinned" type="button">Pinned Floating</button>
+    <button class="demo-btn" data-preset="pill" type="button">Collapsed Pill</button>
+    <button class="demo-btn" data-preset="offline" type="button">Remote Offline</button>
+    <button class="demo-btn" data-preset="empty" type="button">Empty</button>
+  </nav>
+
+  <script>
+    const isNative = Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.rex);
+    if (isNative) {
+      document.body.classList.remove("demo-mode");
+      document.body.classList.add("native-mode");
+    }
+
+    const STATE_PRIORITY = { blocked: 1, error: 2, done: 3, working: 4, idle: 5, unknown: 6 };
+
+    // Shepherd AgentMarkGeminiMono (Lobe Icons) and AgentMarkPiMono.
+    const GEMINI_MARK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M 20.616 10.835 C 18.9548 10.1278 17.4442 9.1091 16.166 7.834 C 14.3859 6.0503 13.1159 3.8225 12.488 1.382 C 12.4313 1.159 12.2306 1.0029 12.0005 1.0029 C 11.7704 1.0029 11.5697 1.159 11.513 1.382 C 10.8838 3.8222 9.6136 6.0498 7.834 7.834 C 6.5556 9.109 5.0451 10.1276 3.384 10.835 C 2.734 11.115 2.066 11.34 1.382 11.513 C 1.1576 11.5681 0.9998 11.7694 0.9998 12.0005 C 0.9998 12.2316 1.1576 12.4329 1.382 12.488 C 2.066 12.66 2.732 12.885 3.384 13.165 C 5.0452 13.8722 6.5558 14.8909 7.834 16.166 C 9.6146 17.9499 10.8849 20.1781 11.513 22.619 C 11.5681 22.8434 11.7694 23.0012 12.0005 23.0012 C 12.2316 23.0012 12.4329 22.8434 12.488 22.619 C 12.66 21.934 12.885 21.268 13.165 20.616 C 13.8722 18.9547 14.8908 17.4442 16.166 16.166 C 17.95 14.3858 20.1782 13.1158 22.619 12.488 C 22.842 12.4313 22.9981 12.2306 22.9981 12.0005 C 22.9981 11.7704 22.842 11.5697 22.619 11.513 C 21.9343 11.3407 21.2645 11.114 20.616 10.835 Z "/></svg>`;
+    const AGENT_MARKS = {
+      agy: GEMINI_MARK,
+      gemini: GEMINI_MARK,
+      claude: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M 4.709 15.955 L 9.429 13.308 L 9.509 13.078 L 9.429 12.95 H 9.2 L 8.41 12.902 L 5.712 12.829 L 3.373 12.732 L 1.107 12.61 L 0.536 12.489 L 0 11.784 L 0.055 11.432 L 0.535 11.111 L 1.221 11.171 L 2.741 11.274 L 5.019 11.432 L 6.671 11.529 L 9.12 11.784 H 9.509 L 9.564 11.627 L 9.43 11.529 L 9.327 11.432 L 6.969 9.836 L 4.417 8.148 L 3.081 7.176 L 2.357 6.685 L 1.993 6.223 L 1.835 5.215 L 2.491 4.493 L 3.372 4.553 L 3.597 4.614 L 4.49 5.3 L 6.398 6.776 L 8.889 8.609 L 9.254 8.913 L 9.399 8.81 L 9.418 8.737 L 9.254 8.463 L 7.899 6.017 L 6.453 3.527 L 5.809 2.495 L 5.639 1.876 C 5.5742 1.6383 5.5393 1.3934 5.535 1.147 L 6.283 0.134 L 6.696 0 L 7.692 0.134 L 8.112 0.498 L 8.732 1.912 L 9.734 4.141 L 11.289 7.171 L 11.745 8.069 L 11.988 8.901 L 12.079 9.156 H 12.237 V 9.01 L 12.365 7.304 L 12.602 5.209 L 12.832 2.514 L 12.912 1.754 L 13.288 0.844 L 14.035 0.352 L 14.619 0.632 L 15.099 1.317 L 15.032 1.761 L 14.746 3.612 L 14.187 6.515 L 13.823 8.457 H 14.035 L 14.278 8.215 L 15.263 6.909 L 16.915 4.845 L 17.645 4.025 L 18.495 3.121 L 19.042 2.69 H 20.075 L 20.835 3.819 L 20.495 4.985 L 19.431 6.332 L 18.55 7.474 L 17.286 9.174 L 16.496 10.534 L 16.569 10.644 L 16.757 10.624 L 19.613 10.018 L 21.156 9.738 L 22.997 9.423 L 23.83 9.811 L 23.921 10.206 L 23.593 11.013 L 21.624 11.499 L 19.315 11.961 L 15.876 12.774 L 15.834 12.804 L 15.883 12.865 L 17.432 13.011 L 18.094 13.047 H 19.716 L 22.736 13.272 L 23.526 13.794 L 24 14.432 L 23.921 14.917 L 22.706 15.537 L 21.066 15.148 L 17.237 14.238 L 15.925 13.909 H 15.743 V 14.019 L 16.836 15.087 L 18.842 16.897 L 21.351 19.227 L 21.478 19.805 L 21.156 20.26 L 20.816 20.211 L 18.611 18.554 L 17.76 17.807 L 15.834 16.187 H 15.706 V 16.357 L 16.15 17.006 L 18.495 20.527 L 18.617 21.607 L 18.447 21.96 L 17.839 22.173 L 17.171 22.051 L 15.797 20.126 L 14.382 17.959 L 13.239 16.016 L 13.099 16.096 L 12.425 23.35 L 12.109 23.72 L 11.38 24 L 10.773 23.539 L 10.451 22.792 L 10.773 21.316 L 11.162 19.392 L 11.477 17.862 L 11.763 15.962 L 11.933 15.33 L 11.921 15.288 L 11.781 15.306 L 10.347 17.273 L 8.167 20.218 L 6.441 22.063 L 6.027 22.227 L 5.31 21.857 L 5.377 21.195 L 5.778 20.606 L 8.166 17.57 L 9.606 15.688 L 10.536 14.602 L 10.53 14.444 H 10.475 L 4.132 18.56 L 3.002 18.706 L 2.515 18.25 L 2.576 17.504 L 2.807 17.261 L 4.715 15.949 Z"/></svg>`,
+      pi: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M 3.2 7.2 C 3.4 5.2 4.6 4.2 6.6 4.2 H 20.4 C 21.1 4.2 21.6 4.7 21.6 5.4 C 21.6 6.1 21.1 6.6 20.4 6.6 H 16.6 V 16.4 C 16.6 17.6 17.2 18.1 18.1 18.1 C 18.7 18.1 19.3 17.9 19.8 17.5 C 20.3 17.1 21.0 17.2 21.4 17.7 C 21.8 18.2 21.7 18.9 21.2 19.4 C 20.2 20.2 19.0 20.6 17.6 20.6 C 15.1 20.6 13.8 19.1 13.8 16.5 V 6.6 H 9.7 V 13.5 C 9.7 16.6 8.5 19.0 6.3 20.3 C 5.7 20.6 5.0 20.5 4.6 19.9 C 4.2 19.4 4.4 18.6 5.0 18.2 C 6.5 17.2 7.1 15.5 7.1 13.4 V 6.6 H 6.4 C 5.4 6.6 5.0 7.1 4.9 7.8 C 4.8 8.4 4.3 8.8 3.7 8.7 C 3.1 8.6 2.9 7.9 3.2 7.2 Z"/></svg>`,
+      codex: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path clip-rule="evenodd" d="M 8.086 0.457 C 9.0493 0.0611 10.0979 -0.0817 11.132 0.042 C 12.465 0.195 13.653 0.762 14.696 1.742 C 14.7245 1.769 14.7647 1.7799 14.803 1.771 C 16.211 1.425 17.565 1.547 18.864 2.137 L 18.927 2.167 L 19.081 2.243 C 20.438 2.946 21.411 4.013 21.999 5.441 C 22.277 6.12 22.417 6.829 22.42 7.567 C 22.4396 8.1165 22.379 8.666 22.24 9.198 C 22.2261 9.2531 22.2412 9.3115 22.28 9.353 C 23.0662 10.15 23.6129 11.1517 23.858 12.244 C 24.243 14.145 23.848 15.859 22.675 17.384 L 22.493 17.604 C 21.7162 18.4936 20.6964 19.1369 19.559 19.455 C 19.5086 19.4695 19.4684 19.5075 19.451 19.557 C 19.196 20.293 18.94 20.921 18.464 21.549 C 17.265 23.131 15.502 24.011 13.516 24 C 11.933 23.992 10.53 23.413 9.306 22.264 C 9.2683 22.2293 9.215 22.2172 9.166 22.232 C 8.648 22.399 8.126 22.423 7.562 22.417 C 6.661 22.4097 5.7734 22.197 4.967 21.795 C 4.1229 21.3763 3.3881 20.7665 2.821 20.014 C 2.618 19.745 2.417 19.492 2.27 19.193 C 2.0673 18.7809 1.9016 18.3515 1.775 17.91 C 1.5092 16.9067 1.5033 15.8522 1.758 14.846 C 1.7662 14.8223 1.769 14.797 1.766 14.772 C 1.761 14.7472 1.748 14.7247 1.729 14.708 C 1.1126 14.0845 0.6414 13.3326 0.349 12.506 C 0.1554 11.9971 0.0431 11.4608 0.016 10.917 C -0.0324 10.2009 0.0311 9.4816 0.204 8.785 C 0.654 7.301 1.513 6.137 2.781 5.292 C 3.063 5.104 3.331 4.958 3.583 4.854 C 3.869 4.734 4.156 4.634 4.444 4.55 C 4.4859 4.5376 4.5186 4.5049 4.531 4.463 C 4.7494 3.678 5.125 2.9455 5.635 2.31 C 6.315 1.464 7.132 0.846 8.086 0.457 Z M 7.282 8.307 C 7.0495 7.9002 6.5313 7.759 6.1245 7.9915 C 5.7177 8.224 5.5765 8.7422 5.809 9.149 L 7.503 12.114 L 5.815 14.962 C 5.6 15.363 5.7393 15.8622 6.1308 16.0939 C 6.5224 16.3256 7.027 16.2075 7.275 15.826 L 9.215 12.554 C 9.3708 12.2913 9.3734 11.9652 9.222 11.7 L 7.282 8.307 Z M 12.728 14.547 C 12.2795 14.5737 11.9294 14.9452 11.9294 15.3945 C 11.9294 15.8438 12.2795 16.2153 12.728 16.242 H 17.576 C 18.0283 16.22 18.3838 15.8469 18.3838 15.394 C 18.3838 14.9411 18.0283 14.568 17.576 14.546 H 12.728 Z"/></svg>`,
+      default: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M5 7l2 1.5L5 10M8.5 10h2.5"/></svg>`
+    };
+
+    const GLYPHS = {
+      folder: `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 3A1.75 1.75 0 0 0 0 4.75v6.5C0 12.216.784 13 1.75 13h12.5A1.75 1.75 0 0 0 16 11.25v-5.5A1.75 1.75 0 0 0 14.25 4H8.414a.75.75 0 0 1-.53-.22L6.97 2.866A1.75 1.75 0 0 0 5.732 2.35H1.75V3Z"/></svg>`,
+      host: `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="12" height="7" rx="1.8"/><path d="M5 8h3.5M11 8h.01"/></svg>`,
+      warning: `<svg class="anim-breathe" width="11" height="11" viewBox="0 0 14 14" fill="currentColor"><path d="M6.14 2.13a1 1 0 0 1 1.72 0l4.94 8.37A1 1 0 0 1 11.94 12H2.06a1 1 0 0 1-.86-1.5l4.94-8.37ZM7 5.25a.65.65 0 0 0-.65.65v2.2a.65.65 0 1 0 1.3 0V5.9A.65.65 0 0 0 7 5.25Zm0 5.1a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z"/></svg>`,
+      braille: `<svg width="10" height="12" viewBox="0 0 10 13" fill="currentColor"><circle class="b-dot-1" cx="2.5" cy="2.5" r="1.2"/><circle class="b-dot-2" cx="7.5" cy="2.5" r="1.2"/><circle class="b-dot-3" cx="7.5" cy="6.5" r="1.2"/><circle class="b-dot-4" cx="7.5" cy="10.5" r="1.2"/><circle class="b-dot-5" cx="2.5" cy="10.5" r="1.2"/><circle class="b-dot-6" cx="2.5" cy="6.5" r="1.2"/></svg>`,
+      check: `<svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 7.3L5.6 10.1L11.2 4.1"/></svg>`,
+      error: `<svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="5.2"/><path d="M7 4.4v3"/><circle cx="7" cy="9.7" r="0.6" fill="currentColor" stroke="none"/></svg>`
+    };
+
+    const DEMO_HOSTS_ONLINE = [
+      { id: "local", label: "MacBook", isLocal: true, status: "online" },
+      { id: "build-box", label: "build-box", isLocal: false, status: "online" }
+    ];
+
+    const DEMO_HOSTS_OFFLINE = [
+      { id: "local", label: "MacBook", isLocal: true, status: "online" },
+      { id: "build-box", label: "build-box", isLocal: false, status: "offline" }
+    ];
+
+    const DEMO_AGENTS = [
+      { id: "local|s1|b1", hostId: "local", hostLabel: "MacBook", project: "api-server", context: "auth", agent: "claude", title: "claude review", state: "blocked", kind: "permission", msg: "Allow git push origin feat/hud?", isCurrent: false },
+      { id: "local|s1|b2", hostId: "local", hostLabel: "MacBook", project: "web-app", context: "", agent: "pi", title: "pi", state: "done", msg: "", isCurrent: true },
+      { id: "build-box|s2|b3", hostId: "build-box", hostLabel: "build-box", project: "ml-worker", context: "train", agent: "codex", title: "codex eval", state: "working", msg: "", isCurrent: false },
+      { id: "build-box|s2|b4", hostId: "build-box", hostLabel: "build-box", project: "storage-svc", context: "server", agent: "pi", title: "pi server", state: "idle", msg: "", isCurrent: false }
+    ];
+
+    const DEFAULT_SHORTCUT = { code: "KeyA", ctrl: false, alt: true, shift: true, meta: false, modifiers: ["⌥", "⇧"], key: "A" };
+
+    let hosts = isNative ? [] : [...DEMO_HOSTS_ONLINE];
+    let agents = isNative ? [] : [...DEMO_AGENTS];
+    let activeHostFilter = "all";
+    let query = "";
+    let selectedIndex = 0;
+    let pinned = false;
+    let collapsed = false;
+    let demoVisible = true;
+    let currentView = "main"; // "main" | "settings"
+    let shortcut = { ...DEFAULT_SHORTCUT };
+    let isRecording = false;
+    let settingFeedbackState = null; // { kind: "error" | "hint", text: string } | null
+    let savedFlashTimer = null;
+
+    const hudStage = document.getElementById("hudStage");
+    const hudPanel = document.getElementById("hudPanel");
+    const hudViewport = document.getElementById("hudViewport");
+    const viewMain = document.getElementById("viewMain");
+    const viewSettings = document.getElementById("viewSettings");
+    const hudHeader = document.getElementById("hudHeader");
+    const settingsHeader = document.getElementById("settingsHeader");
+    const hudCounters = document.getElementById("hudCounters");
+    const hudNotice = document.getElementById("hudNotice");
+    const hostTabsEl = document.getElementById("hostTabs");
+    const hudBodyEl = document.getElementById("hudBody");
+    const hudResizeHandle = document.getElementById("hudResizeHandle");
+    const filterWrap = document.getElementById("filterWrap");
+    const filterInput = document.getElementById("filterInput");
+    const filterClear = document.getElementById("filterClear");
+    const btnFilter = document.getElementById("btnFilter");
+    const btnPin = document.getElementById("btnPin");
+    const btnCollapse = document.getElementById("btnCollapse");
+    const btnSettings = document.getElementById("btnSettings");
+    const btnSettingsBack = document.getElementById("btnSettingsBack");
+    const shortcutRecorder = document.getElementById("shortcutRecorder");
+    const shortcutTrigger = document.getElementById("shortcutTrigger");
+    const shortcutDisplay = document.getElementById("shortcutDisplay");
+    const shortcutClear = document.getElementById("shortcutClear");
+    const settingFeedback = document.getElementById("settingFeedback");
+    const btnResetDefault = document.getElementById("btnResetDefault");
+    const hudPill = document.getElementById("hudPill");
+    const pillContent = document.getElementById("pillContent");
+    const demoMenuBtn = document.getElementById("demoMenuBtn");
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderStatusPill(a) {
+      if (a.state === "blocked") return `<span class="status-pill blocked">${GLYPHS.warning} Blocked</span>`;
+      if (a.state === "working") {
+        const label = typeof a.progress === "number" ? `${a.progress}%` : "Working";
+        return `<span class="status-pill working">${GLYPHS.braille} ${label}</span>`;
+      }
+      if (a.state === "done") return `<span class="status-pill done">${GLYPHS.check} Done</span>`;
+      if (a.state === "error") return `<span class="status-pill error">${GLYPHS.error} Error</span>`;
+      return `<span class="status-pill idle">Idle</span>`;
+    }
+
+    function renderCountersHTML() {
+      const blocked = agents.filter((a) => a.state === "blocked" || a.state === "error").length;
+      const done = agents.filter((a) => a.state === "done").length;
+      const working = agents.filter((a) => a.state === "working").length;
+
+      const parts = [];
+      if (blocked > 0) parts.push(`<span class="counter-blocked">${GLYPHS.warning} ${blocked}</span>`);
+      if (done > 0) parts.push(`<span class="counter-done">${GLYPHS.check} ${done}</span>`);
+      if (working > 0) parts.push(`<span class="counter-working">${GLYPHS.braille} ${working}</span>`);
+      if (parts.length === 0) parts.push(`<span style="color:var(--muted);font-weight:500;">${agents.length} idle</span>`);
+      return parts.join("");
+    }
+
+    function buildHostSections() {
+      const q = query.trim().toLowerCase();
+      const visibleHosts = activeHostFilter === "all"
+        ? hosts
+        : hosts.filter((h) => h.id === activeHostFilter);
+
+      const sections = [];
+      for (const h of visibleHosts) {
+        const hostAgents = agents.filter((a) => {
+          if ((a.hostId || "local") !== h.id) return false;
+          if (!q) return true;
+          return [a.project, a.context, a.agent, a.title, a.state, a.msg, h.label]
+            .filter(Boolean).join(" ").toLowerCase().includes(q);
+        });
+
+        // Skip empty online hosts in "All" view (unless offline so user sees the alert)
+        if (hostAgents.length === 0 && h.status !== "offline" && activeHostFilter === "all") {
+          continue;
+        }
+
+        const projMap = new Map();
+        for (const a of hostAgents) {
+          const key = a.project || "workspace";
+          if (!projMap.has(key)) projMap.set(key, { project: key, context: a.context || "", rows: [], minPrio: 99 });
+          const g = projMap.get(key);
+          g.rows.push(a);
+          const p = STATE_PRIORITY[a.state] || 6;
+          if (p < g.minPrio) g.minPrio = p;
+        }
+        const groups = Array.from(projMap.values()).sort((a, b) => a.minPrio - b.minPrio);
+        for (const g of groups) {
+          g.rows.sort((a, b) => (STATE_PRIORITY[a.state] || 6) - (STATE_PRIORITY[b.state] || 6));
+        }
+
+        const sectionPrio = groups.length ? groups[0].minPrio : (h.status === "offline" ? 2 : 99);
+        sections.push({ host: h, groups, minPrio: sectionPrio });
+      }
+      sections.sort((a, b) => {
+        if (a.minPrio !== b.minPrio) return a.minPrio - b.minPrio;
+        if (a.host.isLocal !== b.host.isLocal) return a.host.isLocal ? -1 : 1;
+        return 0;
+      });
+      return sections;
+    }
+
+    function flatRows(sections) {
+      const out = [];
+      for (const s of sections) {
+        for (const g of s.groups) {
+          for (const r of g.rows) out.push(r);
+        }
+      }
+      return out;
+    }
+
+    function formatShortcutText(sc) {
+      if (!sc || !Array.isArray(sc.modifiers) || !sc.key) return "";
+      return [...sc.modifiers, sc.key].join("");
+    }
+
+    function isDefaultShortcut(sc) {
+      return Boolean(sc) && formatShortcutText(sc) === formatShortcutText(DEFAULT_SHORTCUT);
+    }
+
+    function renderSettings() {
+      const hasVal = Boolean(shortcut);
+      shortcutRecorder.classList.toggle("is-recording", isRecording);
+      shortcutRecorder.classList.toggle("has-value", !isRecording && hasVal);
+      shortcutRecorder.classList.toggle("is-error", Boolean(settingFeedbackState && settingFeedbackState.kind === "error"));
+      shortcutClear.style.display = (!isRecording && hasVal) ? "inline-flex" : "none";
+
+      if (isRecording) {
+        shortcutDisplay.innerHTML = `<span class="shortcut-recording-label"><span class="rec-dot"></span>Type shortcut…</span>`;
+      } else if (hasVal) {
+        shortcutDisplay.innerHTML = [...shortcut.modifiers, shortcut.key]
+          .map((k) => `<kbd class="keycap">${escapeHtml(k)}</kbd>`)
+          .join("");
+      } else {
+        shortcutDisplay.innerHTML = `<span class="shortcut-placeholder">Record shortcut</span>`;
+      }
+
+      if (settingFeedbackState) {
+        settingFeedback.className = `setting-feedback visible is-${settingFeedbackState.kind}`;
+        settingFeedback.innerHTML = `${GLYPHS.error}<span>${escapeHtml(settingFeedbackState.text)}</span>`;
+      } else {
+        settingFeedback.className = "setting-feedback";
+        settingFeedback.innerHTML = "";
+      }
+
+      btnResetDefault.hidden = isDefaultShortcut(shortcut);
+    }
+
+    function reportNativeSize() {
+      if (!isNative) return;
+      requestAnimationFrame(() => {
+        const target = collapsed ? hudPill : hudPanel;
+        if (!target) return;
+        const rect = target.getBoundingClientRect();
+        const customH = document.body.classList.contains("is-custom-height") && currentView !== "settings";
+        const contentH = currentView === "settings"
+          ? Math.ceil(viewSettings.scrollHeight) + 2
+          : Math.ceil(rect.height);
+        window.webkit.messageHandlers.rex.postMessage({
+          type: "resize",
+          collapsed,
+          width: Math.ceil(rect.width),
+          height: (!collapsed && customH) ? null : contentH
+        });
+      });
+    }
+
+    function render() {
+      if (activeHostFilter !== "all" && !hosts.some((h) => h.id === activeHostFilter)) {
+        activeHostFilter = "all";
+      }
+
+      hudStage.style.display = (!isNative && !demoVisible) ? "none" : "";
+      hudStage.classList.toggle("is-pinned", pinned);
+      hudStage.classList.toggle("is-collapsed", collapsed);
+      hudPanel.classList.toggle("is-settings", currentView === "settings");
+      viewSettings.setAttribute("aria-hidden", String(currentView !== "settings"));
+      viewMain.setAttribute("aria-hidden", String(currentView === "settings"));
+      btnPin.classList.toggle("is-pinned", pinned);
+      btnPin.setAttribute("aria-pressed", String(pinned));
+      btnPin.title = pinned ? "Unpin (return to menu bar popover)" : "Pin floating HUD";
+      btnCollapse.style.display = pinned ? "" : "none";
+      renderSettings();
+
+      const countersHTML = renderCountersHTML();
+      hudCounters.innerHTML = countersHTML;
+      pillContent.innerHTML = countersHTML;
+
+      if (demoMenuBtn) {
+        demoMenuBtn.innerHTML = countersHTML;
+        demoMenuBtn.classList.toggle("is-open", demoVisible && !pinned);
+      }
+
+      // Host filter pills (only shown when >= 2 hosts)
+      if (hosts.length > 1) {
+        hostTabsEl.classList.add("visible");
+        const tabs = [
+          `<button class="host-tab ${activeHostFilter === "all" ? "active" : ""}" data-host="all" type="button" role="tab">All</button>`
+        ];
+        for (const h of hosts) {
+          const isOffline = h.status === "offline";
+          tabs.push(`
+            <button class="host-tab ${activeHostFilter === h.id ? "active" : ""}" data-host="${escapeHtml(h.id)}" type="button" role="tab">
+              <span class="host-tab-dot ${isOffline ? "offline" : ""}"></span>
+              ${escapeHtml(h.label)}
+            </button>
+          `);
+        }
+        hostTabsEl.innerHTML = tabs.join("");
+      } else {
+        hostTabsEl.classList.remove("visible");
+        hostTabsEl.innerHTML = "";
+      }
+
+      const sections = buildHostSections();
+      const all = flatRows(sections);
+      if (selectedIndex >= all.length) selectedIndex = Math.max(0, all.length - 1);
+
+      if (sections.length === 0) {
+        hudBodyEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">${query ? "No matching agents" : "No coding agents running"}</div>
+            <div class="empty-sub">${query ? "Try another project, agent, or host." : "Launch pi, claude, or codex in any Rex pane."}</div>
+          </div>
+        `;
+        reportNativeSize();
+        return;
+      }
+
+      let flatIdx = 0;
+      const showHostHeaders = hosts.length > 1 || (sections[0] && sections[0].host.status === "offline");
+
+      hudBodyEl.innerHTML = sections.map((s) => {
+        const cardsHTML = s.groups.length === 0
+          ? `<div class="empty-state" style="padding:12px;"><div class="empty-sub">${s.host.status === "offline" ? "Host unreachable over SSH" : "No running agents on " + escapeHtml(s.host.label)}</div></div>`
+          : s.groups.map((g) => {
+              const rowsHTML = g.rows.map((a) => {
+                const idx = flatIdx++;
+                const isSelected = idx === selectedIndex;
+                const agentLabel = a.agent === "pi" ? "Pi" : a.agent;
+                const mark = AGENT_MARKS[a.agent] || AGENT_MARKS.default;
+                const note = (a.state === "blocked" || a.state === "error") && a.msg ? a.msg : "";
+                return `
+                  <button class="agent-row state-${escapeHtml(a.state)} ${isSelected ? "is-selected" : ""}" type="button" role="option" aria-selected="${isSelected}" data-index="${idx}">
+                    <span class="agent-mark" title="${escapeHtml(agentLabel)}" aria-hidden="true">${mark}</span>
+                    <span class="agent-main">
+                      <span class="agent-title-line">
+                        <span class="agent-name">${escapeHtml(a.title && a.title !== a.agent ? a.title : agentLabel)}</span>
+                        ${a.isCurrent ? '<span class="agent-here">here</span>' : ""}
+                      </span>
+                      ${note ? `<span class="agent-note">${escapeHtml(note)}</span>` : ""}
+                    </span>
+                    ${renderStatusPill(a)}
+                  </button>
+                `;
+              }).join("");
+
+              return `
+                <div class="project-card">
+                  <div class="project-head">
+                    <span class="project-folder" aria-hidden="true">${GLYPHS.folder}</span>
+                    <span class="project-name">${escapeHtml(g.project)}</span>
+                    ${g.context ? `<span class="project-context">${escapeHtml(g.context)}</span>` : ""}
+                  </div>
+                  <div class="project-rows">${rowsHTML}</div>
+                </div>
+              `;
+            }).join("");
+
+        return `
+          <div class="host-section">
+            ${showHostHeaders ? `
+              <div class="host-section-head">
+                <span class="host-section-left">
+                  ${GLYPHS.host}
+                  <span class="host-section-name">${escapeHtml(s.host.label)}</span>
+                  <span>${s.host.isLocal ? "local" : "remote"}</span>
+                </span>
+                ${s.host.status === "offline" ? '<span class="host-offline-badge">Offline</span>' : ""}
+              </div>
+            ` : ""}
+            ${cardsHTML}
+          </div>
+        `;
+      }).join("");
+
+      reportNativeSize();
+    }
+
+    let noticeTimer = null;
+    function showNotice(text, kind) {
+      const isWarning = kind === "warning";
+      hudNotice.classList.toggle("is-warning", isWarning);
+      hudNotice.innerHTML = isWarning
+        ? `${GLYPHS.warning}<span>${escapeHtml(text)}</span>`
+        : `<span>${escapeHtml(text)}</span>`;
+      hudNotice.classList.add("visible");
+      reportNativeSize();
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => {
+        hudNotice.classList.remove("visible", "is-warning");
+        reportNativeSize();
+      }, isWarning ? 5500 : 2500);
+    }
+
+    function jumpToAgent(agent) {
+      if (!agent) return;
+      if (isNative) {
+        window.webkit.messageHandlers.rex.postMessage({
+          type: "focus",
+          id: agent.id,
+          hostId: agent.hostId || "local",
+          hostLabel: agent.hostLabel || "",
+          isLocal: agent.isLocal !== false,
+          sessionId: agent.sessionId,
+          sessionLabel: agent.sessionLabel || "",
+          windowId: agent.windowId,
+          blockId: agent.blockId
+        });
+      } else {
+        agents = agents.map((a) => ({ ...a, isCurrent: a.id === agent.id }));
+        render();
+        showNotice(agent.hostId && agent.hostId !== "local"
+          ? `Focused ${agent.project} on ${agent.hostLabel}`
+          : `Switched to ${agent.project} / ${agent.title || agent.agent}`);
+      }
+    }
+
+    function setFilterOpen(open) {
+      filterWrap.classList.toggle("is-open", open);
+      btnFilter.classList.toggle("is-active", open);
+      btnFilter.setAttribute("aria-expanded", String(open));
+      if (open) {
+        filterInput.focus();
+      } else {
+        query = "";
+        filterInput.value = "";
+        filterClear.classList.remove("visible");
+      }
+      render();
+    }
+
+    function setPinned(next) {
+      pinned = Boolean(next);
+      if (!pinned) collapsed = false;
+      render();
+      if (isNative) {
+        window.webkit.messageHandlers.rex.postMessage({ type: "setPinned", pinned });
+      }
+    }
+
+    // Event bindings
+    hudBodyEl.addEventListener("click", (e) => {
+      const row = e.target.closest(".agent-row");
+      if (!row) return;
+      const idx = Number(row.dataset.index);
+      const list = flatRows(buildHostSections());
+      selectedIndex = idx;
+      render();
+      jumpToAgent(list[idx]);
+    });
+
+    hostTabsEl.addEventListener("click", (e) => {
+      const tab = e.target.closest(".host-tab");
+      if (!tab) return;
+      activeHostFilter = tab.dataset.host;
+      selectedIndex = 0;
+      render();
+    });
+
+    function setRecording(next) {
+      isRecording = Boolean(next);
+      if (isRecording && settingFeedbackState && settingFeedbackState.kind === "hint") {
+        settingFeedbackState = null;
+      }
+      if (isNative) {
+        window.webkit.messageHandlers.rex.postMessage({ type: "setRecording", recording: isRecording });
+      }
+      render();
+    }
+
+    function openSettings(notifyNative = true) {
+      collapsed = false;
+      currentView = "settings";
+      if (notifyNative && isNative) {
+        window.webkit.messageHandlers.rex.postMessage({ type: "setView", view: "settings" });
+      }
+      render();
+    }
+
+    function closeSettings(notifyNative = true) {
+      if (isRecording) {
+        isRecording = false;
+        if (isNative) {
+          window.webkit.messageHandlers.rex.postMessage({ type: "setRecording", recording: false });
+        }
+      }
+      if (settingFeedbackState && settingFeedbackState.kind === "hint") {
+        settingFeedbackState = null;
+      }
+      currentView = "main";
+      if (notifyNative && isNative) {
+        window.webkit.messageHandlers.rex.postMessage({ type: "setView", view: "main" });
+      }
+      render();
+    }
+
+    function flashSaved() {
+      shortcutRecorder.classList.add("is-saved");
+      clearTimeout(savedFlashTimer);
+      savedFlashTimer = setTimeout(() => shortcutRecorder.classList.remove("is-saved"), 520);
+    }
+
+    function normalizeKeyLabel(e) {
+      if (e.code.startsWith("Key")) return e.code.slice(3);
+      if (e.code.startsWith("Digit")) return e.code.slice(5);
+      const map = {
+        Space: "Space",
+        Minus: "-",
+        Equal: "=",
+        BracketLeft: "[",
+        BracketRight: "]",
+        Backslash: "\\",
+        Semicolon: ";",
+        Quote: "'",
+        Comma: ",",
+        Period: ".",
+        Slash: "/",
+        Backquote: "`",
+        Tab: "⇥"
+      };
+      if (map[e.code]) return map[e.code];
+      if (/^F\d+$/.test(e.code)) return e.code;
+      return null;
+    }
+
+    btnFilter.addEventListener("click", () => setFilterOpen(!filterWrap.classList.contains("is-open")));
+    btnPin.addEventListener("click", () => setPinned(!pinned));
+    btnCollapse.addEventListener("click", () => {
+      collapsed = true;
+      render();
+    });
+    btnSettings.addEventListener("click", () => openSettings(true));
+    btnSettingsBack.addEventListener("click", () => closeSettings(true));
+
+    shortcutTrigger.addEventListener("click", () => {
+      settingFeedbackState = null;
+      setRecording(!isRecording);
+    });
+
+    shortcutClear.addEventListener("click", (e) => {
+      e.stopPropagation();
+      isRecording = false;
+      shortcut = null;
+      settingFeedbackState = null;
+      if (isNative) {
+        window.webkit.messageHandlers.rex.postMessage({ type: "clearShortcut" });
+      }
+      render();
+    });
+
+    btnResetDefault.addEventListener("click", () => {
+      isRecording = false;
+      shortcut = { ...DEFAULT_SHORTCUT };
+      settingFeedbackState = null;
+      if (isNative) {
+        window.webkit.messageHandlers.rex.postMessage({ type: "resetShortcut" });
+      }
+      render();
+      flashSaved();
+    });
+    let pillSuppressClick = false;
+    hudPill.addEventListener("mousedown", (e) => {
+      pillSuppressClick = false;
+      if (e.button !== 0 || !isNative) return;
+      const startX = e.screenX;
+      const startY = e.screenY;
+      let dragged = false;
+
+      const cleanup = () => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+      };
+
+      const onMove = (ev) => {
+        if (dragged) return;
+        if (Math.hypot(ev.screenX - startX, ev.screenY - startY) > 4) {
+          dragged = true;
+          pillSuppressClick = true;
+          cleanup();
+          window.webkit.messageHandlers.rex.postMessage({ type: "startDrag" });
+        }
+      };
+
+      const onUp = () => {
+        cleanup();
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+
+    hudPill.addEventListener("click", () => {
+      if (pillSuppressClick) {
+        pillSuppressClick = false;
+        return;
+      }
+      collapsed = false;
+      render();
+    });
+
+    // Native height resize handle (drag bottom edge; double-click resets to auto-fit)
+    if (hudResizeHandle) {
+      hudResizeHandle.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || !isNative) return;
+        e.preventDefault();
+        window.webkit.messageHandlers.rex.postMessage({ type: "startResizeHeight" });
+      });
+      hudResizeHandle.addEventListener("dblclick", (e) => {
+        if (!isNative) return;
+        e.preventDefault();
+        document.body.classList.remove("is-custom-height");
+        window.webkit.messageHandlers.rex.postMessage({ type: "resetHeight" });
+        reportNativeSize();
+      });
+    }
+
+    // Native drag support on headers (also auto-pins if dragged while in Popover mode)
+    hudHeader.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || e.target.closest(".icon-btn")) return;
+      if (isNative) {
+        window.webkit.messageHandlers.rex.postMessage({ type: "startDrag" });
+      }
+    });
+    settingsHeader.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      if (isNative) {
+        window.webkit.messageHandlers.rex.postMessage({ type: "startDrag" });
+      }
+    });
+
+    filterInput.addEventListener("input", () => {
+      query = filterInput.value;
+      filterClear.classList.toggle("visible", query.length > 0);
+      selectedIndex = 0;
+      render();
+    });
+    filterClear.addEventListener("click", () => {
+      query = "";
+      filterInput.value = "";
+      filterClear.classList.remove("visible");
+      filterInput.focus();
+      render();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (isRecording) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === "Escape") {
+          settingFeedbackState = null;
+          setRecording(false);
+          return;
+        }
+        if (["Meta", "Alt", "Control", "Shift"].includes(e.key)) {
+          return;
+        }
+        const hasPrimaryMod = e.metaKey || e.altKey || e.ctrlKey;
+        const keyLabel = normalizeKeyLabel(e);
+        if (!hasPrimaryMod || !keyLabel) {
+          settingFeedbackState = { kind: "hint", text: "Include ⌘, ⌥, or ⌃ together with a key." };
+          render();
+          return;
+        }
+        const mods = [];
+        if (e.ctrlKey) mods.push("⌃");
+        if (e.altKey) mods.push("⌥");
+        if (e.shiftKey) mods.push("⇧");
+        if (e.metaKey) mods.push("⌘");
+
+        shortcut = {
+          code: e.code,
+          ctrl: e.ctrlKey,
+          alt: e.altKey,
+          shift: e.shiftKey,
+          meta: e.metaKey,
+          modifiers: mods,
+          key: keyLabel
+        };
+        isRecording = false;
+        settingFeedbackState = null;
+        if (isNative) {
+          window.webkit.messageHandlers.rex.postMessage({
+            type: "setShortcut",
+            code: e.code,
+            ctrl: e.ctrlKey,
+            alt: e.altKey,
+            shift: e.shiftKey,
+            meta: e.metaKey,
+            modifiers: mods,
+            key: keyLabel
+          });
+        }
+        render();
+        flashSaved();
+        return;
+      }
+
+      if (e.metaKey && e.key === ",") {
+        e.preventDefault();
+        if (currentView !== "settings") openSettings(true);
+        return;
+      }
+
+      if (currentView === "settings") {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeSettings(true);
+        }
+        return;
+      }
+
+      if (collapsed) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); collapsed = false; render(); }
+        return;
+      }
+      const inInput = document.activeElement === filterInput;
+      const list = flatRows(buildHostSections());
+      if (e.key === "/" && !inInput) { e.preventDefault(); setFilterOpen(true); return; }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") { e.preventDefault(); setFilterOpen(true); return; }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (filterWrap.classList.contains("is-open")) {
+          setFilterOpen(false);
+        } else if (!pinned && isNative) {
+          window.webkit.messageHandlers.rex.postMessage({ type: "dismiss" });
+        }
+        return;
+      }
+      if (e.key === "ArrowDown" || (!inInput && e.key === "j")) {
+        e.preventDefault();
+        if (list.length) { selectedIndex = (selectedIndex + 1) % list.length; render(); }
+        return;
+      }
+      if (e.key === "ArrowUp" || (!inInput && e.key === "k")) {
+        e.preventDefault();
+        if (list.length) { selectedIndex = (selectedIndex - 1 + list.length) % list.length; render(); }
+        return;
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (list[selectedIndex]) jumpToAgent(list[selectedIndex]);
+      }
+    });
+
+    // Native bridge API
+    window.__rexHudUpdate = function(payload) {
+      if (!payload) return;
+      if (Array.isArray(payload.hosts)) hosts = payload.hosts;
+      if (Array.isArray(payload.agents)) agents = payload.agents;
+      if (typeof payload.pinned === "boolean") pinned = payload.pinned;
+      if (typeof payload.collapsed === "boolean") collapsed = payload.collapsed;
+      render();
+    };
+    window.__rexHudShowNotice = showNotice;
+    window.__rexHudSetCollapsed = function(c) { collapsed = Boolean(c); render(); };
+    window.__rexHudSetPinned = function(p) { pinned = Boolean(p); if (!pinned) collapsed = false; render(); };
+    window.__rexHudSetCustomHeight = function(enabled) {
+      document.body.classList.toggle("is-custom-height", Boolean(enabled));
+    };
+    window.__rexHudSetShortcut = function(payload) {
+      if (!payload) return;
+      shortcut = payload.shortcut || null;
+      settingFeedbackState = payload.conflict
+        ? { kind: "error", text: payload.conflict }
+        : null;
+      render();
+    };
+    window.__rexHudOpenSettings = function() {
+      openSettings(false);
+    };
+    window.__rexHudResetView = function() {
+      isRecording = false;
+      if (settingFeedbackState && settingFeedbackState.kind === "hint") {
+        settingFeedbackState = null;
+      }
+      currentView = "main";
+      render();
+    };
+
+    // Demo controls
+    if (demoMenuBtn) {
+      demoMenuBtn.addEventListener("click", () => {
+        demoVisible = !demoVisible;
+        render();
+      });
+    }
+
+    document.querySelectorAll(".demo-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".demo-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = btn.dataset.preset;
+        demoVisible = true;
+        activeHostFilter = "all";
+        setFilterOpen(false);
+        if (p === "popover") {
+          hosts = [...DEMO_HOSTS_ONLINE];
+          agents = [...DEMO_AGENTS];
+          pinned = false;
+          collapsed = false;
+          currentView = "main";
+        } else if (p === "settings") {
+          hosts = [...DEMO_HOSTS_ONLINE];
+          agents = [...DEMO_AGENTS];
+          pinned = false;
+          collapsed = false;
+          currentView = "settings";
+        } else if (p === "pinned") {
+          hosts = [...DEMO_HOSTS_ONLINE];
+          agents = [...DEMO_AGENTS];
+          pinned = true;
+          collapsed = false;
+          currentView = "main";
+        } else if (p === "pill") {
+          hosts = [...DEMO_HOSTS_ONLINE];
+          agents = [...DEMO_AGENTS];
+          pinned = true;
+          collapsed = true;
+          currentView = "main";
+        } else if (p === "offline") {
+          hosts = [...DEMO_HOSTS_OFFLINE];
+          agents = DEMO_AGENTS.filter((a) => a.hostId === "local");
+          pinned = false;
+          collapsed = false;
+          currentView = "main";
+        } else if (p === "empty") {
+          hosts = [{ id: "local", label: "MacBook", isLocal: true, status: "online" }];
+          agents = [];
+          pinned = false;
+          collapsed = false;
+          currentView = "main";
+        }
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>

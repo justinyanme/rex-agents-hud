@@ -1,0 +1,7 @@
+# macOS & build artifacts
+.DS_Store
+hud/RexAgentsHUD
+hud/RexAgentsHUD.app/
+dist/
+*.zip
+*.dmg

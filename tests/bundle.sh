@@ -10,3 +10,5 @@ done
 cmp LICENSE "$resources/LICENSE"
 cmp hud/ThirdPartyNOTICES.txt "$resources/ThirdPartyNOTICES.txt"
 cmp hud/index.html "$resources/index.html"
+icon_name=$(plutil -extract CFBundleIconFile raw -o - "$app/Contents/Info.plist")
+test -s "$resources/$icon_name.icns"

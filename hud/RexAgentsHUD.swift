@@ -1763,6 +1763,37 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var containerView: HudContainerView!
     private var webView: HudWebView!
     private var statusItem: NSStatusItem!
+    private let idleStatusIcon: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            let face = NSBezierPath()
+            face.move(to: NSPoint(x: 1, y: 1))
+            face.line(to: NSPoint(x: 9, y: 7.5))
+            face.line(to: NSPoint(x: 17, y: 1))
+            face.line(to: NSPoint(x: 15.5, y: 12.5))
+            face.line(to: NSPoint(x: 9, y: 17))
+            face.line(to: NSPoint(x: 2.5, y: 12.5))
+            face.close()
+            NSColor.black.setFill()
+            face.fill()
+
+            // Cut the prompt eyes out of the template so the menu bar shows through.
+            let eyes = NSBezierPath()
+            eyes.move(to: NSPoint(x: 4.5, y: 8))
+            eyes.line(to: NSPoint(x: 7, y: 10))
+            eyes.line(to: NSPoint(x: 4.5, y: 12))
+            eyes.move(to: NSPoint(x: 10.5, y: 11.5))
+            eyes.line(to: NSPoint(x: 14, y: 11.5))
+            eyes.lineWidth = 1.5
+            eyes.lineCapStyle = .round
+            eyes.lineJoinStyle = .round
+            NSGraphicsContext.current?.compositingOperation = .clear
+            eyes.stroke()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Rex Agents HUD"
+        return image
+    }()
 
     private var engine: RexDataEngine!
     private var latestSnapshot: HudSnapshot?
@@ -1917,8 +1948,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            button.title = "π"
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+            button.image = idleStatusIcon
+            button.imagePosition = .imageOnly
             button.target = self
             button.action = #selector(statusItemClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -2268,9 +2299,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
 
         if urgent == 0 && done == 0 && working == 0 {
             stopBrailleAnimation()
-            button.image = nil
-            button.imagePosition = .noImage
-            button.title = "π"
+            button.image = idleStatusIcon
             return
         }
 

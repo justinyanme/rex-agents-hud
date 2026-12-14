@@ -30,7 +30,7 @@ shasum -a 256 -c RexAgentsHUD-v0.1.1-macos.zip.sha256
 
 Continue only if the result is `OK`. Unzip the archive, drag `RexAgentsHUD.app` to `/Applications`, then open it.
 
-The app is ad-hoc signed and has no Apple notarization. If macOS cannot verify the developer, review [Apple’s guidance](https://support.apple.com/en-us/102445). If you trust the download, use **System Settings → Privacy & Security → Open Anyway** after the first launch attempt.
+Releases after v0.1.1 are signed with a Developer ID certificate and notarized by Apple, so they open without a Gatekeeper warning. v0.1.1 and earlier are ad-hoc signed only; to open those, use **System Settings → Privacy & Security → Open Anyway** after the first launch attempt (see [Apple’s guidance](https://support.apple.com/en-us/102445)).
 
 ### Build from Source
 

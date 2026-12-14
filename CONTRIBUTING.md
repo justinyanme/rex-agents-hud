@@ -9,17 +9,19 @@ luajit tests/init.lua
 ./tests/bundle.sh
 ```
 
-The Lua tests use a mock Rex API. The bundle check verifies the signature, both CPU architectures, the HUD page and the license files. Open `hud/index.html` in a browser to preview the UI with sample data.
+There is no CI; run these checks locally before opening a pull request. The Lua tests use a mock Rex API. The bundle check verifies the signature, both CPU architectures, the HUD page and the license files. Open `hud/index.html` in a browser to preview the UI with sample data.
 
 Describe the behavior you changed and the checks you ran in your pull request. For UI changes, use sample data in screenshots. Report vulnerabilities [privately](SECURITY.md).
 
 ## Publishing a release
 
-After CI passes on the intended main commit, an administrator can push a new stable version tag. Replace the example version with the next release number.
+Releases are built, signed and notarized on the maintainer's Mac. You need the Developer ID Application certificate in the login keychain, an App Store Connect API key in `.env` (copy `.env.example`), `luajit` and the `gh` CLI.
+
+Push the intended commit to `main`, then run this with the next version number.
 
 ```bash
-git tag v1.2.3
-git push origin v1.2.3
+scripts/release.sh 1.2.3 --dry-run   # build, sign, notarize and verify only
+scripts/release.sh 1.2.3             # also tag v1.2.3 and publish the GitHub Release
 ```
 
-The release workflow accepts only `vMAJOR.MINOR.PATCH` tags. It builds and verifies the universal app, then publishes a ZIP and SHA-256 checksum on GitHub Releases. Download both files and verify the archive using the instructions in the README.
+The script runs the tests and builds the universal app. It signs it with the hardened runtime, notarizes and staples it, and checks it passes Gatekeeper. Then it pushes the `v1.2.3` tag and uploads a ZIP and SHA-256 checksum to GitHub Releases. A full release refuses to run unless the tree is clean, `HEAD` equals `origin/main` and the tag is new.

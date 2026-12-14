@@ -10,6 +10,8 @@ APP_BUNDLE="$SCRIPT_DIR/${APP_NAME}.app"
 INSTALL_TO_APPLICATIONS=false
 UNIVERSAL=false
 APP_VERSION="0.1.0"
+# "-" is an ad-hoc signature; releases pass a Developer ID identity via --sign.
+SIGN_IDENTITY="-"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -25,8 +27,12 @@ while [ $# -gt 0 ]; do
       APP_VERSION="${2:?Missing value for --version}"
       shift 2
       ;;
+    --sign)
+      SIGN_IDENTITY="${2:?Missing value for --sign}"
+      shift 2
+      ;;
     *)
-      echo "Usage: $0 [--install] [--universal] [--version <semver>]" >&2
+      echo "Usage: $0 [--install] [--universal] [--version <semver>] [--sign <identity>]" >&2
       exit 1
       ;;
   esac
@@ -198,7 +204,12 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --deep --sign - "$APP_BUNDLE" >/dev/null
+if [ "$SIGN_IDENTITY" = "-" ]; then
+  codesign --force --sign - "$APP_BUNDLE" >/dev/null
+else
+  # Notarization requires the hardened runtime and a secure timestamp.
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP_BUNDLE"
+fi
 echo "Built app bundle: $APP_BUNDLE"
 
 if [ "$INSTALL_TO_APPLICATIONS" = true ]; then

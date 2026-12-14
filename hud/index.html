@@ -526,6 +526,11 @@
       background: var(--red);
     }
 
+    .host-tab-dot.connecting {
+      background: var(--neutral);
+      opacity: 0.6;
+    }
+
     /* Filter bar */
     .hud-filter-wrap {
       padding: 0 10px 7px;
@@ -649,6 +654,23 @@
       background: var(--red-bg);
       padding: 1px 6px;
       border-radius: var(--radius-pill);
+    }
+
+    .host-connecting-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--card-glass);
+      padding: 1px 6px;
+      border-radius: var(--radius-pill);
+    }
+
+    .host-error-detail {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--faint);
+      overflow-wrap: anywhere;
     }
 
     .project-card {
@@ -1532,7 +1554,7 @@
 
     const DEMO_HOSTS_OFFLINE = [
       { id: "local", label: "MacBook", isLocal: true, status: "online" },
-      { id: "build-box", label: "build-box", isLocal: false, status: "offline" }
+      { id: "build-box", label: "build-box", isLocal: false, status: "offline", error: "connecting to Rex server: ssh: connect to host build-box.local port 22: Operation timed out" }
     ];
 
     const DEMO_AGENTS = [
@@ -1635,8 +1657,8 @@
             .filter(Boolean).join(" ").toLowerCase().includes(q);
         });
 
-        // Skip empty online hosts in "All" view (unless offline so user sees the alert)
-        if (hostAgents.length === 0 && h.status !== "offline" && activeHostFilter === "all") {
+        // Skip empty online hosts in "All" view; keep offline and connecting ones visible.
+        if (hostAgents.length === 0 && h.status === "online" && activeHostFilter === "all") {
           continue;
         }
 
@@ -1764,10 +1786,10 @@
           `<button class="host-tab ${activeHostFilter === "all" ? "active" : ""}" data-host="all" type="button" role="tab">All</button>`
         ];
         for (const h of hosts) {
-          const isOffline = h.status === "offline";
+          const dotClass = h.status === "offline" || h.status === "connecting" ? h.status : "";
           tabs.push(`
             <button class="host-tab ${activeHostFilter === h.id ? "active" : ""}" data-host="${escapeHtml(h.id)}" type="button" role="tab">
-              <span class="host-tab-dot ${isOffline ? "offline" : ""}"></span>
+              <span class="host-tab-dot ${dotClass}"></span>
               ${escapeHtml(h.label)}
             </button>
           `);
@@ -1794,11 +1816,22 @@
       }
 
       let flatIdx = 0;
-      const showHostHeaders = hosts.length > 1 || (sections[0] && sections[0].host.status === "offline");
+      const showHostHeaders = hosts.length > 1 || (sections[0] && sections[0].host.status !== "online");
+
+      const emptyHostHTML = (h) => {
+        if (h.status === "offline") {
+          return `<div class="empty-sub">Rex couldn’t reach ${escapeHtml(h.label)}</div>`
+            + (h.error ? `<div class="host-error-detail">${escapeHtml(h.error)}</div>` : "");
+        }
+        if (h.status === "connecting") {
+          return `<div class="empty-sub">Connecting to ${escapeHtml(h.label)} through Rex…</div>`;
+        }
+        return `<div class="empty-sub">No running agents on ${escapeHtml(h.label)}</div>`;
+      };
 
       hudBodyEl.innerHTML = sections.map((s) => {
         const cardsHTML = s.groups.length === 0
-          ? `<div class="empty-state" style="padding:12px;"><div class="empty-sub">${s.host.status === "offline" ? "Host unreachable over SSH" : "No running agents on " + escapeHtml(s.host.label)}</div></div>`
+          ? `<div class="empty-state" style="padding:12px;">${emptyHostHTML(s.host)}</div>`
           : s.groups.map((g) => {
               const rowsHTML = g.rows.map((a) => {
                 const idx = flatIdx++;
@@ -1843,6 +1876,7 @@
                   <span>${s.host.isLocal ? "local" : "remote"}</span>
                 </span>
                 ${s.host.status === "offline" ? '<span class="host-offline-badge">Offline</span>' : ""}
+                ${s.host.status === "connecting" ? '<span class="host-connecting-badge">Connecting</span>' : ""}
               </div>
             ` : ""}
             ${cardsHTML}

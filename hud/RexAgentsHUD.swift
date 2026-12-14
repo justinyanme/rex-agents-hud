@@ -115,7 +115,10 @@ private struct HudHostItem: Encodable, Sendable {
     let id: String
     let label: String
     let isLocal: Bool
+    /// "online", "connecting" (no answer yet) or "offline".
     let status: String
+    /// Why the last poll of an offline host failed, as reported by rex.
+    var error: String? = nil
 }
 
 private struct HudAgentItem: Encodable, Sendable {
@@ -158,6 +161,38 @@ private struct FocusResult: Sendable {
 }
 
 // MARK: - Rex CLI Runner
+
+/// Holds pipe output read on another queue.
+private final class LockedData: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = Data()
+    func set(_ data: Data) { lock.lock(); value = data; lock.unlock() }
+    func get() -> Data { lock.lock(); defer { lock.unlock() }; return value }
+}
+
+private struct RexCLIError: Error, Sendable {
+    let message: String
+
+    init(message: String) {
+        self.message = message
+    }
+
+    /// Rex prints one line per failed probe; the first line names the underlying cause.
+    init(stderr: String, exitCode: Int32) {
+        let firstLine = stderr
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty }
+        var text = firstLine ?? "rex exited with status \(exitCode)"
+        if text.hasPrefix("Error: ") {
+            text.removeFirst("Error: ".count)
+        }
+        if text.count > 240 {
+            text = String(text.prefix(239)) + "…"
+        }
+        self.message = text
+    }
+}
 
 private final class RexCLI: Sendable {
     let binaryPath: String
@@ -229,6 +264,52 @@ private final class RexCLI: Sendable {
         return data
     }
 
+    /// Like `runJSON`, but on failure reports why: rex's own stderr, or a launch/decode error.
+    func runJSONReportingError<T: Decodable>(
+        _ arguments: [String],
+        as type: T.Type,
+        remoteHost: String? = nil,
+        timeout: String = "4s"
+    ) -> Result<T, RexCLIError> {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: binaryPath)
+        process.arguments = prefixed(arguments, remoteHost: remoteHost, timeout: timeout)
+
+        let stdoutPipe = Pipe()
+        let stderrPipe = Pipe()
+        process.standardOutput = stdoutPipe
+        process.standardError = stderrPipe
+
+        do {
+            try process.run()
+        } catch {
+            return .failure(RexCLIError(message: "Could not run rex at \(binaryPath): \(error.localizedDescription)"))
+        }
+
+        // Drain stderr concurrently so a chatty failure cannot block on a full pipe.
+        let errBox = LockedData()
+        let errGroup = DispatchGroup()
+        errGroup.enter()
+        DispatchQueue.global(qos: .utility).async {
+            errBox.set(stderrPipe.fileHandleForReading.readDataToEndOfFile())
+            errGroup.leave()
+        }
+
+        let data = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+        errGroup.wait()
+        process.waitUntilExit()
+
+        guard process.terminationStatus == 0 else {
+            let stderrText = String(data: errBox.get(), encoding: .utf8) ?? ""
+            return .failure(RexCLIError(stderr: stderrText, exitCode: process.terminationStatus))
+        }
+        do {
+            return .success(try JSONDecoder().decode(T.self, from: data))
+        } catch {
+            return .failure(RexCLIError(message: "Unexpected response from rex: \(error.localizedDescription)"))
+        }
+    }
+
     func runCapturingError(
         _ arguments: [String],
         remoteHost: String? = nil,
@@ -249,14 +330,7 @@ private final class RexCLI: Sendable {
             return (false, error.localizedDescription)
         }
 
-        final class DataBox: @unchecked Sendable {
-            private let lock = NSLock()
-            private var value = Data()
-            func set(_ data: Data) { lock.lock(); value = data; lock.unlock() }
-            func get() -> Data { lock.lock(); defer { lock.unlock() }; return value }
-        }
-
-        let errBox = DataBox()
+        let errBox = LockedData()
         let errGroup = DispatchGroup()
         errGroup.enter()
         DispatchQueue.global(qos: .userInitiated).async {
@@ -398,9 +472,23 @@ private final class RexDataEngine: @unchecked Sendable {
     private var localHost: HudHostItem
     private var localAgents: [SortableEntry] = []
     private var remoteHostOrder: [String] = []
-    private var remoteHostStatus: [String: String] = [:]
+    private var remoteHostStates: [String: RemoteHostState] = [:]
     private var remoteAgentsByHost: [String: [SortableEntry]] = [:]
     private var remotePollsInFlight: Set<String> = []
+    private var remoteRetriesPending: Set<String> = []
+
+    /// Rex brings an SSH tunnel up on demand (its ssh ConnectTimeout is 10s), so a host that has not
+    /// answered yet gets a cold-start budget; a host that is up gets the normal one.
+    private static let remoteColdTimeout = "15s"
+    private static let remoteWarmTimeout = "6s"
+    /// An online host must fail this many polls in a row before it is shown offline.
+    private static let remoteFailuresBeforeOffline = 2
+
+    private struct RemoteHostState {
+        var status = "connecting"
+        var consecutiveFailures = 0
+        var lastError: String?
+    }
 
     init(onUpdate: @escaping @Sendable (HudSnapshot) -> Void) {
         let rawHost = ProcessInfo.processInfo.hostName
@@ -701,10 +789,10 @@ private final class RexDataEngine: @unchecked Sendable {
             self.cacheLock.lock()
             self.remoteHostOrder = discovered
             let validSet = Set(discovered)
-            self.remoteHostStatus = self.remoteHostStatus.filter { validSet.contains($0.key) }
+            self.remoteHostStates = self.remoteHostStates.filter { validSet.contains($0.key) }
             self.remoteAgentsByHost = self.remoteAgentsByHost.filter { validSet.contains($0.key) }
-            for label in discovered where self.remoteHostStatus[label] == nil {
-                self.remoteHostStatus[label] = "online"
+            for label in discovered where self.remoteHostStates[label] == nil {
+                self.remoteHostStates[label] = RemoteHostState()
             }
             self.cacheLock.unlock()
 
@@ -729,29 +817,53 @@ private final class RexDataEngine: @unchecked Sendable {
                 return
             }
             self.remotePollsInFlight.insert(label)
+            let isWarm = self.remoteHostStates[label]?.status == "online"
             self.cacheLock.unlock()
 
+            var retryDelay: TimeInterval?
             defer {
                 self.cacheLock.lock()
                 self.remotePollsInFlight.remove(label)
+                // One pending retry per host, however many polls fail meanwhile.
+                let shouldSchedule = retryDelay != nil && self.remoteRetriesPending.insert(label).inserted
                 self.cacheLock.unlock()
+                if shouldSchedule, let retryDelay, !self.checkStopped() {
+                    self.remoteQueue.asyncAfter(deadline: .now() + retryDelay) { [weak self] in
+                        guard let self else { return }
+                        self.cacheLock.lock()
+                        self.remoteRetriesPending.remove(label)
+                        self.cacheLock.unlock()
+                        self.pollRemoteHost(label: label)
+                    }
+                }
             }
 
-            if let entries = self.collectRemoteAgents(hostLabel: label) {
-                self.cacheLock.lock()
-                if self.remoteHostOrder.contains(label) {
-                    self.remoteHostStatus[label] = "online"
+            let timeout = isWarm ? Self.remoteWarmTimeout : Self.remoteColdTimeout
+            let result = self.collectRemoteAgents(hostLabel: label, timeout: timeout)
+
+            self.cacheLock.lock()
+            if self.remoteHostOrder.contains(label) {
+                var state = self.remoteHostStates[label] ?? RemoteHostState()
+                switch result {
+                case .success(let entries):
+                    state = RemoteHostState(status: "online")
                     self.remoteAgentsByHost[label] = entries
+                case .failure(let error):
+                    state.consecutiveFailures += 1
+                    state.lastError = error.message
+                    let transient = state.status == "online"
+                        && state.consecutiveFailures < Self.remoteFailuresBeforeOffline
+                    if !transient {
+                        // Keep the last agents through a single hiccup; clear them once offline.
+                        state.status = "offline"
+                        self.remoteAgentsByHost[label] = []
+                    }
+                    // Retry sooner than the 12s sweep so a host that is still connecting recovers fast.
+                    retryDelay = min(3.0 * pow(2.0, Double(state.consecutiveFailures - 1)), 12.0)
                 }
-                self.cacheLock.unlock()
-            } else {
-                self.cacheLock.lock()
-                if self.remoteHostOrder.contains(label) {
-                    self.remoteHostStatus[label] = "offline"
-                    self.remoteAgentsByHost[label] = []
-                }
-                self.cacheLock.unlock()
+                self.remoteHostStates[label] = state
             }
+            self.cacheLock.unlock()
 
             if !self.checkStopped() {
                 self.emitMergedSnapshot()
@@ -787,8 +899,14 @@ private final class RexDataEngine: @unchecked Sendable {
         var allEntries: [SortableEntry] = localAgents
 
         for label in remoteHostOrder {
-            let status = remoteHostStatus[label] ?? "online"
-            hosts.append(HudHostItem(id: label, label: label, isLocal: false, status: status))
+            let state = remoteHostStates[label] ?? RemoteHostState()
+            hosts.append(HudHostItem(
+                id: label,
+                label: label,
+                isLocal: false,
+                status: state.status,
+                error: state.status == "offline" ? state.lastError : nil
+            ))
             if let remoteEntries = remoteAgentsByHost[label] {
                 allEntries.append(contentsOf: remoteEntries)
             }
@@ -1021,21 +1139,23 @@ private final class RexDataEngine: @unchecked Sendable {
         return (hostLabel, entries)
     }
 
-    private func collectRemoteAgents(hostLabel: String) -> [SortableEntry]? {
-        guard let sessionList = cli.runJSON(["ls", "--json"], as: RexSessionList.self, remoteHost: hostLabel) else {
-            return nil
+    private func collectRemoteAgents(hostLabel: String, timeout: String) -> Result<[SortableEntry], RexCLIError> {
+        let sessionList: RexSessionList
+        switch cli.runJSONReportingError(["ls", "--json"], as: RexSessionList.self, remoteHost: hostLabel, timeout: timeout) {
+        case .success(let list): sessionList = list
+        case .failure(let error): return .failure(error)
         }
         guard let sessions = sessionList.sessions, !sessions.isEmpty else {
-            return []
+            return .success([])
         }
 
-        return collectAgents(
+        return .success(collectAgents(
             from: sessions,
             hostId: hostLabel,
             hostLabel: hostLabel,
             isLocal: false,
             remoteHost: hostLabel
-        )
+        ))
     }
 
     private func collectAgents(

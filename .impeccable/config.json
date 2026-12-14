@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "hud/RexAgentsHUD.app/Contents/Resources/index.html"
+        ],
+        "createdAt": "2026-12-14T07:48:12.720Z",
+        "reason": "Agent review: reported hudPanel is the window shell. The header insets its title by 13px and the body provides 10px side insets, visible in the HUD screenshot."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "hud/RexAgentsHUD.app/Contents/Resources/index.html"
+        ],
+        "createdAt": "2026-12-14T07:48:12.745Z",
+        "reason": "Agent review: recorder dot appears only during active shortcut capture; the braille spinner and warning follow agent state. Reduced motion disables these animations."
+      }
+    ]
+  }
+}
